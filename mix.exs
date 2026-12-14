@@ -57,16 +57,15 @@ defmodule LastCrusader.MixProject do
       {:plug, "~> 1.13"},
       {:bandit, ">= 0.6.9"},
       {:jason, "~> 1.2"},
-      {:tesla, "~> 1.7.0"},
+      {:tesla, "~> 1.18.3"},
       {:mint, "~> 1.6"},
       {:tz, "~> 0.28.4"},
       {:slugger, "~> 0.3"},
       {:remove_emoji, "~> 1.0.0"},
-      {:webmentions, "~> 3.0.1"},
+      {:webmentions, "~> 3.0.2"},
       # sentry
       {:sentry, "~> 12.0"},
       {:finch, "~> 0.16"},
-      {:hackney, "~> 1.8"},
       # code coverage
       {:excoveralls, "~> 0.18.0", only: :test},
       # doc generation: mix docs
