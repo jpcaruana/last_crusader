@@ -51,7 +51,7 @@ defmodule LastCrusader.Webmentions.Receiver do
 
     LastCrusader.TaskSupervisor
     |> Task.Supervisor.async_stream_nolink(pending, &verify/1,
-      timeout: 60_000,
+      timeout: SourceFetcher.total_timeout() + 5_000,
       on_timeout: :kill_task
     )
     |> Stream.run()
@@ -70,7 +70,7 @@ defmodule LastCrusader.Webmentions.Receiver do
   end
 
   defp links_to?(source, target) do
-    case fetch(source, @max_redirects) do
+    case fetch(source, @max_redirects, SourceFetcher.check_deadline()) do
       {:ok, body, final_url} ->
         case Floki.parse_document(body) do
           {:ok, document} ->
@@ -89,26 +89,29 @@ defmodule LastCrusader.Webmentions.Receiver do
   end
 
   # Redirects are followed here rather than by the fetcher, so that every hop goes through its address check.
-  defp fetch(url, redirects_left) do
-    case SourceFetcher.fetch(url) do
-      {:ok, response} -> handle_response(response, url, redirects_left)
+  defp fetch(url, redirects_left, deadline) do
+    case SourceFetcher.fetch(url, deadline) do
+      {:ok, response} -> handle_response(response, url, redirects_left, deadline)
       {:error, _reason} -> :error
     end
   end
 
-  defp handle_response(%{status: status, headers: headers}, url, redirects_left)
+  defp handle_response(%{status: status, headers: headers}, url, redirects_left, deadline)
        when status in @redirect_statuses and redirects_left > 0 do
     case List.keyfind(headers, "location", 0) do
-      {_, location} -> fetch(url |> URI.merge(location) |> to_string(), redirects_left - 1)
-      nil -> :error
+      {_, location} ->
+        fetch(url |> URI.merge(location) |> to_string(), redirects_left - 1, deadline)
+
+      nil ->
+        :error
     end
   end
 
-  defp handle_response(%{status: status, body: body}, url, _redirects_left)
+  defp handle_response(%{status: status, body: body}, url, _redirects_left, _deadline)
        when status in 200..299,
        do: {:ok, body, url}
 
-  defp handle_response(_response, _url, _redirects_left), do: :error
+  defp handle_response(_response, _url, _redirects_left, _deadline), do: :error
 
   # Links are compared without fragment and with a lowercase host, after resolving relative ones
   # against the URL the page was actually served from.

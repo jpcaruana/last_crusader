@@ -44,10 +44,12 @@ config :last_crusader,
   webmention_viewer_token: "test-secret-token",
   host_resolver: LastCrusader.Test.StaticHostResolver,
   webmention_rate_limit: [limit: 1_000, window_ms: 60_000],
-  # extra_allowed_ips lets tests fetch sources from a local server
+  # extra_allowed_ips and allowed_ports let tests fetch sources from a local server
   webmention_fetch: [
+    allowed_ports: :any,
     connect_timeout: 300,
     timeout: 300,
+    total_timeout: 500,
     max_body_bytes: 2_000,
     extra_allowed_ips: [{127, 0, 0, 1}]
   ]

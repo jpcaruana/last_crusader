@@ -151,5 +151,21 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
       assert post_from("2001:db8:1:2:ffff::1").status == 429
       assert post_from("2001:db8:1:3::1").status == 400
     end
+
+    test "IPv4-mapped clients are counted per IPv4 address" do
+      for n <- 21..31, do: assert(post_from("::ffff:198.51.100.#{n}").status == 400)
+    end
+
+    test "a trusted proxy seen as an IPv4-mapped address stays trusted" do
+      post = fn n ->
+        conn(:post, "/webmention", "")
+        |> put_req_header("content-type", "application/x-www-form-urlencoded")
+        |> put_req_header("x-forwarded-for", "198.51.100.#{n}")
+        |> Map.put(:remote_ip, {0, 0, 0, 0, 0, 0xFFFF, 0x7F00, 1})
+        |> LastCrusader.Router.call(@opts)
+      end
+
+      for n <- 41..51, do: assert(post.(n).status == 400)
+    end
   end
 end

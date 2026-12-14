@@ -3,30 +3,50 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
   Fetches a webmention source with a single GET, without following redirects.
 
   The host is resolved once, checked against internal addresses, and the connection goes to that
-  very address, so a DNS answer that changes in between cannot redirect it.
+  very address, so a DNS answer that changes in between cannot redirect it. Only ports 80 and 443
+  are allowed.
   """
   alias LastCrusader.Webmentions.PublicAddress
 
   @type response :: %{status: pos_integer(), headers: [{String.t(), String.t()}], body: binary()}
 
-  @defaults [connect_timeout: 5_000, timeout: 10_000, max_body_bytes: 1_000_000]
+  @defaults [
+    connect_timeout: 5_000,
+    timeout: 10_000,
+    total_timeout: 30_000,
+    max_body_bytes: 1_000_000,
+    allowed_ports: [80, 443]
+  ]
 
-  @doc "GETs the URL; see the module documentation."
-  @spec fetch(String.t()) :: {:ok, response()} | {:error, term()}
-  def fetch(url) do
-    config = Keyword.merge(@defaults, Application.get_env(:last_crusader, :webmention_fetch, []))
+  @doc """
+  Deadline, in `System.monotonic_time(:millisecond)`, for a whole check made of several fetches
+  (redirects): pass it to each `fetch/2`.
+  """
+  @spec check_deadline() :: integer()
+  def check_deadline, do: now() + config()[:total_timeout]
+
+  @doc "Longest time a check bounded by `check_deadline/0` can take, in milliseconds."
+  @spec total_timeout() :: pos_integer()
+  def total_timeout, do: config()[:total_timeout]
+
+  @doc "GETs the URL, giving up at `deadline` at the latest; see the module documentation."
+  @spec fetch(String.t(), integer() | :infinity) :: {:ok, response()} | {:error, term()}
+  def fetch(url, deadline \\ :infinity) do
+    config = config()
     uri = URI.parse(url)
+    deadline = min(deadline, now() + config[:timeout])
 
     with {:ok, scheme} <- scheme(uri),
+         :ok <- check_port(uri.port, config[:allowed_ports]),
          {:ok, address} <- PublicAddress.resolve_public(url),
+         {:ok, connect_timeout} <- remaining(deadline, config[:connect_timeout]),
          {:ok, conn} <-
            Mint.HTTP1.connect(scheme, address, uri.port,
              hostname: uri.host,
              mode: :passive,
-             transport_opts: [timeout: config[:connect_timeout]]
+             transport_opts: [timeout: connect_timeout]
            ),
          {:ok, conn, ref} <- Mint.HTTP1.request(conn, "GET", request_target(uri), [], nil) do
-      deadline = System.monotonic_time(:millisecond) + config[:timeout]
       limits = %{deadline: deadline, max_body_bytes: config[:max_body_bytes]}
       receive_response(conn, ref, limits, %{status: nil, headers: [], body: [], size: 0})
     else
@@ -35,9 +55,27 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
     end
   end
 
+  defp config,
+    do: Keyword.merge(@defaults, Application.get_env(:last_crusader, :webmention_fetch, []))
+
+  defp now, do: System.monotonic_time(:millisecond)
+
+  defp remaining(deadline, at_most) do
+    case min(deadline - now(), at_most) do
+      time when time > 0 -> {:ok, time}
+      _ -> {:error, :timeout}
+    end
+  end
+
   defp scheme(%URI{scheme: "http"}), do: {:ok, :http}
   defp scheme(%URI{scheme: "https"}), do: {:ok, :https}
   defp scheme(_uri), do: {:error, :unsupported_scheme}
+
+  # Other ports could reach services that only trust the server itself, on its own public address.
+  defp check_port(_port, :any), do: :ok
+
+  defp check_port(port, allowed),
+    do: if(port in allowed, do: :ok, else: {:error, :forbidden_port})
 
   defp request_target(%URI{path: path, query: query}) do
     path = if path in [nil, ""], do: "/", else: path
@@ -45,7 +83,7 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
   end
 
   defp receive_response(conn, ref, limits, response) do
-    timeout = max(limits.deadline - System.monotonic_time(:millisecond), 0)
+    timeout = max(limits.deadline - now(), 0)
 
     case Mint.HTTP1.recv(conn, 0, timeout) do
       {:ok, conn, parts} ->

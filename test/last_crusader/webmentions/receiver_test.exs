@@ -93,6 +93,14 @@ defmodule LastCrusader.Webmentions.ReceiverTest do
       assert verify_source("http://blog.test:#{port}/hop/0") == "invalid"
     end
 
+    test "gives up once the whole check exceeds its deadline, even if each hop is fast enough",
+         %{port: port} do
+      {elapsed, status} = :timer.tc(fn -> verify_source("http://blog.test:#{port}/sleepy/1") end)
+
+      assert status == "invalid"
+      assert elapsed < 750_000
+    end
+
     test "marks the webmention invalid when fetching the source raises" do
       assert verify_source("http://crash.test/post") == "invalid"
     end

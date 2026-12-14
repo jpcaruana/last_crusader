@@ -57,19 +57,29 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
   defp client_ip(conn) do
     trusted = Application.get_env(:last_crusader, :trusted_proxies, @default_trusted_proxies)
 
-    case {conn.remote_ip in trusted, get_req_header(conn, "x-forwarded-for")} do
+    peer = unmap(conn.remote_ip)
+
+    case {peer in trusted, get_req_header(conn, "x-forwarded-for")} do
       {true, [_ | _] = headers} ->
         address = headers |> List.last() |> String.split(",") |> List.last() |> String.trim()
 
         case :inet.parse_strict_address(to_charlist(address)) do
-          {:ok, ip} -> ip
+          {:ok, ip} -> unmap(ip)
           {:error, _} -> address
         end
 
       _ ->
-        conn.remote_ip
+        peer
     end
   end
+
+  # Dual-stack sockets show IPv4 peers as IPv4-mapped IPv6 addresses (::ffff:a.b.c.d).
+  defp unmap({0, 0, 0, 0, 0, 0xFFFF, high, low}),
+    do:
+      {Bitwise.bsr(high, 8), Bitwise.band(high, 0xFF), Bitwise.bsr(low, 8),
+       Bitwise.band(low, 0xFF)}
+
+  defp unmap(ip), do: ip
 
   # A single IPv6 client usually holds a whole /64.
   defp rate_limit_key({a, b, c, d, _, _, _, _}), do: {a, b, c, d, 0, 0, 0, 0}

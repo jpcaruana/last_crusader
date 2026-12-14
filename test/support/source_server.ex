@@ -44,6 +44,13 @@ defmodule LastCrusader.Test.SourceServer do
   defp respond(conn, "/hop/" <> n),
     do: redirect(conn, 302, "/hop/#{String.to_integer(n) + 1}")
 
+  defp respond(conn, "/sleepy/4"), do: respond(conn, "/links")
+
+  defp respond(conn, "/sleepy/" <> n) do
+    Process.sleep(200)
+    redirect(conn, 302, "/sleepy/#{String.to_integer(n) + 1}")
+  end
+
   defp respond(conn, "/slow") do
     Process.sleep(2_000)
     send_resp(conn, 200, "too late")
