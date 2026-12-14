@@ -135,6 +135,10 @@ defmodule LastCrusader.Micropub.GitHub do
       {:ok, %Tesla.Env{status: 201}} ->
         :ok
 
+      {:ok, %Tesla.Env{status: status} = response} when status >= 500 ->
+        Logger.error("Github: server error while opening a review for #{inspect(branch)}")
+        {:ko, :unreachable, response}
+
       {:error, reason} ->
         Logger.error("Github: no answer while opening a review for #{inspect(branch)}")
         {:ko, :unreachable, reason}
