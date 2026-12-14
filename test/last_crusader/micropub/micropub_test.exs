@@ -114,6 +114,25 @@ defmodule LastCrusader.Micropub.MicropubTest do
       assert String.ends_with?(title, "a…")
     end
 
+    for field <- ["author", "comment", "original_page", "link"] do
+      test "#{field} must be a string" do
+        LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
+
+        params =
+          Map.put(
+            %{
+              "author" => "Author",
+              "original_page" => "https://some.url.fr/notes/2021/07/15/a-post/",
+              "comment" => "Great content!"
+            },
+            unquote(field),
+            ["not", "a", "string"]
+          )
+
+        assert {:error, :invalid_parameter} == Micropub.comment(params, now())
+      end
+    end
+
     test "success (link is not mandatory)" do
       LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
 
