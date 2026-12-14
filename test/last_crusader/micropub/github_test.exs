@@ -49,7 +49,7 @@ defmodule LastCrusader.Micropub.GitHubTest do
 
       mock(fn %{method: :put} -> {:ok, doc} end)
 
-      {:ko, :github_error, _error_detail} =
+      {:ko, :api_error, _error_detail} =
         GitHub.new_file(
           %{access_token: "bad credentials"},
           "github_user",
@@ -79,7 +79,7 @@ defmodule LastCrusader.Micropub.GitHubTest do
     test "fails when the base branch cannot be read" do
       mock_recording(fn %{method: :get} -> {:ok, %Tesla.Env{status: 404, body: %{}}} end)
 
-      assert {:ko, :github_error, _} = create_branch()
+      assert {:ko, :api_error, _} = create_branch()
       refute_received {:request, :post, _, _}
     end
 
@@ -89,7 +89,7 @@ defmodule LastCrusader.Micropub.GitHubTest do
         %{method: :post} -> {:ok, %Tesla.Env{status: 422, body: %{}}}
       end)
 
-      assert {:ko, :github_error, _} = create_branch()
+      assert {:ko, :api_error, _} = create_branch()
     end
   end
 
@@ -106,19 +106,19 @@ defmodule LastCrusader.Micropub.GitHubTest do
     test "tells when GitHub answered with a server error" do
       mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 502, body: ""}} end)
 
-      assert {:ko, :unknown_outcome, %Tesla.Env{status: 502}} = open_review()
+      assert {:ko, :unknown_outcome, {:status, 502, _}} = open_review()
     end
 
     test "tells when GitHub could not be reached" do
       mock_recording(fn %{method: :post} -> {:error, :timeout} end)
 
-      assert open_review() == {:ko, :unknown_outcome, :timeout}
+      assert open_review() == {:ko, :unknown_outcome, {:no_answer, :timeout}}
     end
 
     test "fails when the pull request cannot be opened" do
       mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 422, body: %{}}} end)
 
-      assert {:ko, :github_error, _} = open_review()
+      assert {:ko, :api_error, _} = open_review()
     end
   end
 
@@ -134,7 +134,7 @@ defmodule LastCrusader.Micropub.GitHubTest do
     test "fails when the branch cannot be deleted" do
       mock_recording(fn %{method: :delete} -> {:ok, %Tesla.Env{status: 422, body: %{}}} end)
 
-      assert {:ko, :github_error, _} = delete_branch()
+      assert {:ko, :api_error, _} = delete_branch()
     end
   end
 
@@ -209,14 +209,15 @@ defmodule LastCrusader.Micropub.GitHubTest do
         %{method: :put} -> {:ok, updated_doc}
       end)
 
-      assert GitHub.update_file(
-               %{access_token: "THIS_SHOULD_STAY_A_SECRET"},
-               "github_user",
-               "github_repo",
-               "test.txt",
-               "this is a text file",
-               "test"
-             ) == {:ko, :github_error, :ko}
+      assert {:ko, :api_error, {:status, 404, _}} =
+               GitHub.update_file(
+                 %{access_token: "THIS_SHOULD_STAY_A_SECRET"},
+                 "github_user",
+                 "github_repo",
+                 "test.txt",
+                 "this is a text file",
+                 "test"
+               )
     end
 
     test "file update failure on SHA discovery: 404" do
@@ -234,14 +235,15 @@ defmodule LastCrusader.Micropub.GitHubTest do
 
       mock(fn %{method: :get} -> {:ok, sha_doc} end)
 
-      assert GitHub.update_file(
-               %{access_token: "THIS_SHOULD_STAY_A_SECRET"},
-               "github_user",
-               "github_repo",
-               "test.txt",
-               "this is a text file",
-               "test"
-             ) == {:ko, :github_error, :ko}
+      assert {:ko, :api_error, {:status, 404, _}} =
+               GitHub.update_file(
+                 %{access_token: "THIS_SHOULD_STAY_A_SECRET"},
+                 "github_user",
+                 "github_repo",
+                 "test.txt",
+                 "this is a text file",
+                 "test"
+               )
     end
   end
 

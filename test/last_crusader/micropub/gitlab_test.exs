@@ -27,7 +27,7 @@ defmodule LastCrusader.Micropub.GitLabTest do
         {:ok, %Tesla.Env{status: 401, body: %{"message" => "401 Unauthorized"}}}
       end)
 
-      assert {:ko, :gitlab_error, _} =
+      assert {:ko, :api_error, _} =
                GitLab.new_file(
                  "https://gitlab.com",
                  "bad-token",
@@ -60,7 +60,7 @@ defmodule LastCrusader.Micropub.GitLabTest do
         {:ok, %Tesla.Env{status: 404, body: %{"message" => "404 File Not Found"}}}
       end)
 
-      assert {:ko, :gitlab_error, _} =
+      assert {:ko, :api_error, _} =
                GitLab.update_file(
                  "https://gitlab.com",
                  "glpat-secret",
@@ -103,7 +103,7 @@ defmodule LastCrusader.Micropub.GitLabTest do
         {:ok, %Tesla.Env{status: 404, body: %{"message" => "404 File Not Found"}}}
       end)
 
-      assert {:ko, :gitlab_error, _} =
+      assert {:ko, :api_error, _} =
                GitLab.get_file(
                  "https://gitlab.com",
                  "glpat-secret",
@@ -127,7 +127,7 @@ defmodule LastCrusader.Micropub.GitLabTest do
     test "fails when the branch cannot be created" do
       mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 400, body: %{}}} end)
 
-      assert {:ko, :gitlab_error, _} = create_branch()
+      assert {:ko, :api_error, _} = create_branch()
     end
   end
 
@@ -149,19 +149,19 @@ defmodule LastCrusader.Micropub.GitLabTest do
     test "tells when GitLab answered with a server error" do
       mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 502, body: ""}} end)
 
-      assert {:ko, :unknown_outcome, %Tesla.Env{status: 502}} = open_review()
+      assert {:ko, :unknown_outcome, {:status, 502, _}} = open_review()
     end
 
     test "tells when GitLab could not be reached" do
       mock_recording(fn %{method: :post} -> {:error, :timeout} end)
 
-      assert open_review() == {:ko, :unknown_outcome, :timeout}
+      assert open_review() == {:ko, :unknown_outcome, {:no_answer, :timeout}}
     end
 
     test "fails when the merge request cannot be opened" do
       mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 409, body: %{}}} end)
 
-      assert {:ko, :gitlab_error, _} = open_review()
+      assert {:ko, :api_error, _} = open_review()
     end
   end
 
@@ -178,7 +178,7 @@ defmodule LastCrusader.Micropub.GitLabTest do
     test "fails when the branch cannot be deleted" do
       mock_recording(fn %{method: :delete} -> {:ok, %Tesla.Env{status: 404, body: %{}}} end)
 
-      assert {:ko, :gitlab_error, _} = delete_branch()
+      assert {:ko, :api_error, _} = delete_branch()
     end
   end
 
