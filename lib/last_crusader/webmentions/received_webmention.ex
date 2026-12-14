@@ -7,6 +7,7 @@ defmodule LastCrusader.Webmentions.ReceivedWebmention do
           source: String.t() | nil,
           target: String.t() | nil,
           status: String.t(),
+          attempt: pos_integer(),
           inserted_at: NaiveDateTime.t() | nil
         }
 
@@ -14,6 +15,7 @@ defmodule LastCrusader.Webmentions.ReceivedWebmention do
     field(:source, :string)
     field(:target, :string)
     field(:status, :string, default: "pending")
+    field(:attempt, :integer, default: 1)
     timestamps(type: :naive_datetime, updated_at: false)
   end
 end

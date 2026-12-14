@@ -10,6 +10,7 @@ defmodule LastCrusader.Application do
       [
         LastCrusader.Repo,
         {Ecto.Migrator, repos: [LastCrusader.Repo]},
+        LastCrusader.Webmentions.RateLimiter,
         {
           Bandit,
           plug: LastCrusader.Router,

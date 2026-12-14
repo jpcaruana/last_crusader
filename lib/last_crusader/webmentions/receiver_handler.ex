@@ -1,19 +1,29 @@
 defmodule LastCrusader.Webmentions.ReceiverHandler do
   @moduledoc false
+  alias LastCrusader.Webmentions.PublicAddress
+  alias LastCrusader.Webmentions.RateLimiter
   alias LastCrusader.Webmentions.Receiver
   import Plug.Conn
 
   @doc "Handles POST /webmention: validates source/target, stores a pending record, triggers async verification."
   @spec receive_webmention(Plug.Conn.t()) :: Plug.Conn.t()
   def receive_webmention(conn) do
+    if RateLimiter.allow?(client_ip(conn)) do
+      handle_webmention(conn)
+    else
+      send_resp(conn, 429, "Too Many Requests")
+    end
+  end
+
+  defp handle_webmention(conn) do
     source = conn.params["source"]
     target = conn.params["target"]
 
     if acceptable?(source, target) do
-      {:ok, id} = Receiver.accept(source, target)
+      {:ok, webmention} = Receiver.accept(source, target)
 
       Task.Supervisor.start_child(LastCrusader.TaskSupervisor, fn ->
-        Receiver.verify(id, source, target)
+        Receiver.verify(webmention)
       end)
 
       send_resp(conn, 202, "Accepted")
@@ -24,7 +34,7 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
 
   defp acceptable?(source, target) do
     valid_url?(source) and valid_url?(target) and source != target and
-      on_this_site?(target) and public_host?(source)
+      on_this_site?(target) and PublicAddress.public_url?(source)
   end
 
   defp valid_url?(nil), do: false
@@ -40,28 +50,12 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
     URI.parse(target).host == URI.parse(Application.get_env(:last_crusader, :me)).host
   end
 
-  # Only IP literals and localhost are checked: a public hostname resolving to
-  # an internal address still passes.
-  defp public_host?(url) do
-    case URI.parse(url).host do
-      "localhost" -> false
-      host -> host |> to_charlist() |> :inet.parse_address() |> public_address?()
+  # Behind the reverse proxy, the client is the rightmost X-Forwarded-For entry, the one the proxy appended:
+  # entries to its left come from the client and can be forged.
+  defp client_ip(conn) do
+    case get_req_header(conn, "x-forwarded-for") do
+      [] -> conn.remote_ip |> :inet.ntoa() |> to_string()
+      headers -> headers |> List.last() |> String.split(",") |> List.last() |> String.trim()
     end
   end
-
-  defp public_address?({:error, :einval}), do: true
-  defp public_address?({:ok, {0, _, _, _}}), do: false
-  defp public_address?({:ok, {10, _, _, _}}), do: false
-  defp public_address?({:ok, {127, _, _, _}}), do: false
-  defp public_address?({:ok, {169, 254, _, _}}), do: false
-  defp public_address?({:ok, {172, b, _, _}}) when b in 16..31, do: false
-  defp public_address?({:ok, {192, 168, _, _}}), do: false
-
-  defp public_address?({:ok, {0, 0, 0, 0, 0, 0xFFFF, high, low}}),
-    do: public_address?({:ok, {div(high, 256), rem(high, 256), div(low, 256), rem(low, 256)}})
-
-  defp public_address?({:ok, {0, 0, 0, 0, 0, 0, 0, a}}) when a in [0, 1], do: false
-  defp public_address?({:ok, {a, _, _, _, _, _, _, _}}) when a in 0xFC00..0xFDFF, do: false
-  defp public_address?({:ok, {a, _, _, _, _, _, _, _}}) when a in 0xFE80..0xFEBF, do: false
-  defp public_address?({:ok, _address}), do: true
 end

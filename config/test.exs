@@ -41,7 +41,9 @@ config :last_crusader, LastCrusader.Repo,
   pool_size: 1
 
 config :last_crusader,
-  webmention_viewer_token: "test-secret-token"
+  webmention_viewer_token: "test-secret-token",
+  host_resolver: LastCrusader.Test.StaticHostResolver,
+  webmention_rate_limit: [limit: 1_000, window_ms: 60_000]
 
 config :sentry,
   environment_name: :test

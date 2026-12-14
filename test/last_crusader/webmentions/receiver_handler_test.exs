@@ -71,4 +71,51 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
       assert conn.status == 202
     end
   end
+
+  describe "POST /webmention rate limit" do
+    setup do
+      previous = Application.fetch_env!(:last_crusader, :webmention_rate_limit)
+      Application.put_env(:last_crusader, :webmention_rate_limit, limit: 10, window_ms: 60_000)
+      on_exit(fn -> Application.put_env(:last_crusader, :webmention_rate_limit, previous) end)
+    end
+
+    defp post_from(forwarded_for) do
+      conn(:post, "/webmention", "")
+      |> put_req_header("content-type", "application/x-www-form-urlencoded")
+      |> put_req_header("x-forwarded-for", forwarded_for)
+      |> LastCrusader.Router.call(@opts)
+    end
+
+    test "the 11th request in a window from the same client IP returns 429" do
+      for _ <- 1..10, do: assert(post_from("198.51.100.1").status == 400)
+
+      assert post_from("198.51.100.1").status == 429
+    end
+
+    test "another client IP is not limited" do
+      for _ <- 1..11, do: post_from("198.51.100.2")
+
+      assert post_from("198.51.100.3").status == 400
+    end
+
+    test "the client IP is the rightmost X-Forwarded-For entry, so spoofed entries do not help" do
+      for n <- 1..10, do: post_from("203.0.113.#{n}, 198.51.100.4")
+
+      assert post_from("203.0.113.99, 198.51.100.4").status == 429
+    end
+
+    test "without X-Forwarded-For, the client IP is the connection's remote IP" do
+      post = fn ->
+        conn(:post, "/webmention", "")
+        |> put_req_header("content-type", "application/x-www-form-urlencoded")
+        |> Map.put(:remote_ip, {198, 51, 100, 5})
+        |> LastCrusader.Router.call(@opts)
+      end
+
+      for _ <- 1..10, do: post.()
+
+      assert post.().status == 429
+      assert post_from("198.51.100.6").status == 400
+    end
+  end
 end
