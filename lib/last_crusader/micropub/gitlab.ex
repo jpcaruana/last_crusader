@@ -27,7 +27,8 @@ defmodule LastCrusader.Micropub.GitLab do
 
   Uses `Application.get_env/2` for default parameters.
   """
-  @spec new_file_via_pr(String.t(), String.t()) :: {:ko, atom(), any()} | {:ok, :pr_created}
+  @spec new_file_via_pr(String.t(), String.t()) ::
+          {:ko, atom(), any()} | {:ok, :submitted_for_review}
   def new_file_via_pr(filename, filecontent) do
     new_file_via_pr(
       Application.get_env(:last_crusader, :gitlab_host, "https://gitlab.com"),
@@ -72,34 +73,39 @@ defmodule LastCrusader.Micropub.GitLab do
   Creates a commit with the filecontent to GitLab via a merge request
   """
   @spec new_file_via_pr(String.t(), String.t(), String.t(), String.t(), String.t(), String.t()) ::
-          {:ko, atom(), any()} | {:ok, :pr_created}
+          {:ko, atom(), any()} | {:ok, :submitted_for_review}
   def new_file_via_pr(host, token, project_id, filename, filecontent, branch) do
-    client = build_client(host, token)
-    comment_branch = Backend.review_branch(filename)
+    review_branch = Backend.review_branch(filename)
 
-    result =
-      with {:ok, _} <- create_branch(client, project_id, comment_branch, branch) do
-        submit_on_branch(client, project_id, filename, filecontent, comment_branch, branch)
-      end
-
-    case result do
-      {:ok, :pr_created} ->
-        {:ok, :pr_created}
-
+    with :ok <- create_branch(build_client(host, token), project_id, review_branch, branch),
+         :ok <-
+           submit_on_branch(host, token, project_id, filename, filecontent, review_branch, branch) do
+      {:ok, :submitted_for_review}
+    else
       error ->
         Logger.error("GitLab: Error while creating MR for #{inspect(filename)}:")
         {:ko, :gitlab_error, error}
     end
   end
 
-  defp submit_on_branch(client, project_id, filename, filecontent, comment_branch, base_branch) do
-    with {:ok, _} <-
-           commit_file_on_branch(client, project_id, filename, filecontent, comment_branch),
-         {:ok, _} <- create_merge_request(client, project_id, comment_branch, base_branch) do
-      {:ok, :pr_created}
+  defp submit_on_branch(
+         host,
+         token,
+         project_id,
+         filename,
+         filecontent,
+         review_branch,
+         base_branch
+       ) do
+    client = build_client(host, token)
+
+    with {:ok, :content_created} <-
+           new_file(host, token, project_id, filename, filecontent, review_branch),
+         :ok <- create_merge_request(client, project_id, review_branch, base_branch) do
+      :ok
     else
       error ->
-        delete_branch(client, project_id, comment_branch)
+        delete_branch(client, project_id, review_branch)
         error
     end
   end
@@ -189,7 +195,7 @@ defmodule LastCrusader.Micropub.GitLab do
     }
 
     case Tesla.post(client, "/api/v4/projects/#{project_id}/repository/branches", body) do
-      {:ok, %Tesla.Env{status: 201}} -> {:ok, :created}
+      {:ok, %Tesla.Env{status: 201}} -> :ok
       {:ok, %Tesla.Env{status: _}} -> :error
       error -> error
     end
@@ -211,27 +217,6 @@ defmodule LastCrusader.Micropub.GitLab do
     end
   end
 
-  defp commit_file_on_branch(client, project_id, filename, filecontent, branch) do
-    body = %{
-      "branch" => branch,
-      "commit_message" => "new #{filename}\n\nposted with LastCrusader :)",
-      "content" => Base.encode64(filecontent),
-      "encoding" => "base64"
-    }
-
-    encoded_path = URI.encode(filename, &URI.char_unreserved?/1)
-
-    case Tesla.post(
-           client,
-           "/api/v4/projects/#{project_id}/repository/files/#{encoded_path}",
-           body
-         ) do
-      {:ok, %Tesla.Env{status: 201}} -> {:ok, :committed}
-      {:ok, %Tesla.Env{status: _}} -> :error
-      error -> error
-    end
-  end
-
   defp create_merge_request(client, project_id, head_branch, base_branch) do
     body = %{
       "title" => "Comment submission",
@@ -241,7 +226,7 @@ defmodule LastCrusader.Micropub.GitLab do
     }
 
     case Tesla.post(client, "/api/v4/projects/#{project_id}/merge_requests", body) do
-      {:ok, %Tesla.Env{status: 201}} -> {:ok, :mr_created}
+      {:ok, %Tesla.Env{status: 201}} -> :ok
       {:ok, %Tesla.Env{status: _}} -> :error
       error -> error
     end

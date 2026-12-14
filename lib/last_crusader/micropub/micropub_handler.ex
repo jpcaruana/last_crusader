@@ -99,7 +99,7 @@ defmodule LastCrusader.Micropub.MicropubHandler do
   """
   def comment(conn) do
     case Micropub.comment(conn.params, DateTime.now!("Europe/Paris")) do
-      {{:ok, :pr_created}, _comment} ->
+      {{:ok, :submitted_for_review}, _comment} ->
         Logger.info("Comment successfully submitted for review!")
 
         conn
