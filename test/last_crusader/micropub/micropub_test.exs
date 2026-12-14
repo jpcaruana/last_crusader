@@ -165,6 +165,24 @@ defmodule LastCrusader.Micropub.MicropubTest do
       assert text =~ ~S(comment: "before\u2028after\u2029end")
     end
 
+    test "the review title limit counts code points, not graphemes" do
+      LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
+      letter_with_combining_marks = "e" <> String.duplicate("\u0301", 10)
+
+      params = %{
+        "author" => String.duplicate(letter_with_combining_marks, 80),
+        "original_page" => "https://some.url.fr/notes/2021/07/15/a-post/",
+        "comment" => "Great content!"
+      }
+
+      assert {{:ok, :submitted_for_review}, _} = Micropub.comment(params, now())
+
+      assert_received {:request, :post, "https://api.github.com/repos/some_uer/some_repo/pulls",
+                       %{"title" => title}}
+
+      assert length(String.codepoints(title)) <= 255
+    end
+
     test "success (link is not mandatory)" do
       LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
 
