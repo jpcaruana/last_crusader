@@ -342,6 +342,50 @@ defmodule LastCrusader.HugoTest do
     end
   end
 
+  describe "Hugo.comment_file/4" do
+    test "writes the comment as YAML" do
+      assert Hugo.comment_file(
+               "2015-01-24T00:50:07+01:00",
+               "Author",
+               "https://some-user-page.com/",
+               "Great content!"
+             ) == """
+             date: 2015-01-24T00:50:07+01:00
+             author: "Author"
+             link: "https://some-user-page.com/"
+             comment: "Great content!"
+             """
+    end
+
+    test "leaves the link out when there is none" do
+      assert Hugo.comment_file("2015-01-24T00:50:07+01:00", "Author", nil, "Great content!") ==
+               """
+               date: 2015-01-24T00:50:07+01:00
+               author: "Author"
+               comment: "Great content!"
+               """
+    end
+
+    test "user input cannot inject YAML" do
+      assert Hugo.comment_file(
+               "2015-01-24T00:50:07+01:00",
+               "Mallory\nlink: javascript:alert(1)",
+               "https://mallory.example/\ncomment: replaced",
+               "First line\nauthor: \"someone else\"\n\\ end"
+             ) == """
+             date: 2015-01-24T00:50:07+01:00
+             author: "Mallory\\nlink: javascript:alert(1)"
+             link: "https://mallory.example/\\ncomment: replaced"
+             comment: "First line\\nauthor: \\"someone else\\"\\n\\\\ end"
+             """
+    end
+
+    test "unicode line separators are escaped too" do
+      assert Hugo.comment_file("2015-01-24T00:50:07+01:00", "Author", nil, "a\u2028b\u2029c") =~
+               ~S(comment: "a\u2028b\u2029c")
+    end
+  end
+
   describe "Hugo.reverse_url/2 --  Hugo.reverse_url_root/2" do
     test "Reverse post path: URL -> filepath" do
       assert "content/notes/2021/07/15/a-post/index.md" ==

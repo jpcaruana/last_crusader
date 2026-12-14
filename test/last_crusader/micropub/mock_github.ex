@@ -2,43 +2,31 @@ defmodule LastCrusader.Micropub.MockGithub do
   @moduledoc false
 
   import Tesla.Mock
+  alias LastCrusader.Micropub.MockRecording
 
-  def mock_ok_create_pr() do
-    mock_create_pr(
-      {:ok, %Tesla.Env{status: 201, body: %{"html_url" => "https://github.com/u/r/pull/1"}}}
-    )
-  end
+  def mock_ok_create_pr(), do: mock_create_pr({:ok, %Tesla.Env{status: 201, body: %{}}})
 
   def mock_create_pr_timeout(), do: mock_create_pr({:error, :timeout})
 
   defp mock_create_pr(open_pr_result) do
-    test_process = self()
+    MockRecording.mock_recording(fn env ->
+      cond do
+        env.method == :post and String.ends_with?(env.url, "/pulls") ->
+          open_pr_result
 
-    mock(fn env ->
-      body = if is_binary(env.body), do: Jason.decode!(env.body), else: env.body
-      send(test_process, {:request, env.method, env.url, body})
+        env.method == :post ->
+          {:ok, %Tesla.Env{status: 201, body: %{}}}
 
-      if env.method == :post and String.ends_with?(env.url, "/pulls"),
-        do: open_pr_result,
-        else: respond_to_create_pr(env)
-    end)
-  end
-
-  defp respond_to_create_pr(env) do
-    case env do
-      %{method: :get, url: url} ->
-        if String.contains?(url, "/git/refs/heads/") do
+        env.method == :get and String.contains?(env.url, "/git/refs/heads/") ->
           {:ok, %Tesla.Env{status: 200, body: %{"object" => %{"sha" => "abc123sha"}}}}
-        else
+
+        env.method == :get ->
           {:ok, %Tesla.Env{status: 200, body: ok_get_sha_body()}}
-        end
 
-      %{method: :post} ->
-        {:ok, %Tesla.Env{status: 201, body: %{}}}
-
-      %{method: :put} ->
-        {:ok, %Tesla.Env{status: 201, body: ok_create_body()}}
-    end
+        env.method == :put ->
+          {:ok, %Tesla.Env{status: 201, body: ok_create_body()}}
+      end
+    end)
   end
 
   def mock_ok_update_doc() do

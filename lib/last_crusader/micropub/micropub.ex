@@ -75,24 +75,17 @@ defmodule LastCrusader.Micropub do
     comment_date = Hugo.convert_date_to_hugo_format(now)
     comment_link = params["link"]
 
-    with :ok <- all_not_nil?([original_page, comment_author, comment_content]),
-         :ok <- all_strings?([original_page, comment_author, comment_content, comment_link]),
+    with :ok <- validate([original_page, comment_author, comment_content], [comment_link]),
          fileroot <-
            Hugo.reverse_url_root(original_page, Application.get_env(:last_crusader, :me)),
          {:ok, _page_exists} <- backend().get_file(fileroot <> "/index.md") do
-      # the random part keeps concurrent comments on the same page in separate files
+      # the random part keeps concurrent comments on the same page in separate files,
+      # and so in separate review branches
       comment_filename =
         "#{fileroot}/comments/#{DateTime.to_unix(now, :second)}-#{random_suffix()}.yml"
 
       comment_filecontent =
-        [
-          {"date", comment_date},
-          {"author", yaml_string(comment_author)},
-          {"link", comment_link && yaml_string(comment_link)},
-          {"comment", yaml_string(comment_content)}
-        ]
-        |> Enum.reject(fn {_key, value} -> is_nil(value) end)
-        |> Enum.map_join(fn {key, value} -> "#{key}: #{value}\n" end)
+        Hugo.comment_file(comment_date, comment_author, comment_link, comment_content)
 
       submission =
         Review.submit(
@@ -107,41 +100,18 @@ defmodule LastCrusader.Micropub do
     end
   end
 
-  # A JSON string is a valid YAML double-quoted scalar: every character that could
-  # end the value or start a new key (quotes, backslashes, line breaks, including the
-  # U+2028/U+2029 ones YAML 1.1 parsers break on) is escaped.
-  defp yaml_string(value), do: Jason.encode!(value, escape: :javascript_safe)
-
   defp random_suffix, do: :crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower)
 
   @max_author_length_in_title 80
-  @max_title_length 255
 
-  # PR/MR titles are single-line and capped at 255 characters by GitHub and GitLab
-  defp comment_review_title(author, page) do
-    "Comment by #{shorten(author, @max_author_length_in_title)} on #{page}"
-    |> shorten(@max_title_length)
-  end
+  defp comment_review_title(author, page),
+    do: "Comment by #{Review.shorten(author, @max_author_length_in_title)} on #{page}"
 
-  # GitHub and GitLab count code points, not graphemes
-  defp shorten(text, max_length) do
-    code_points = text |> String.replace(~r/\s+/, " ") |> String.codepoints()
-
-    if length(code_points) > max_length,
-      do: Enum.join(Enum.take(code_points, max_length - 1)) <> "…",
-      else: Enum.join(code_points)
-  end
-
-  defp all_strings?(values) do
-    if Enum.all?(values, &(is_nil(&1) or is_binary(&1))),
-      do: :ok,
-      else: {:error, :invalid_parameter}
-  end
-
-  defp all_not_nil?(l) do
-    case Enum.all?(l) do
-      true -> :ok
-      false -> {:error, :missing_parameter}
+  defp validate(required, optional) do
+    cond do
+      Enum.any?(required, &is_nil/1) -> {:error, :missing_parameter}
+      Enum.all?(required ++ optional, &(is_nil(&1) or is_binary(&1))) -> :ok
+      true -> {:error, :invalid_parameter}
     end
   end
 

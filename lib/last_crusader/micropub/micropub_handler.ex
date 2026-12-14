@@ -105,7 +105,7 @@ defmodule LastCrusader.Micropub.MicropubHandler do
         conn
         |> send_resp(202, "Accepted")
 
-      {{:ko, :unreachable, reason}, _comment} ->
+      {{:ko, :unknown_outcome, reason}, _comment} ->
         Logger.error(
           "Comment review may or may not have been opened, check the comment branches: #{inspect(reason)}"
         )

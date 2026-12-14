@@ -30,19 +30,16 @@ defmodule LastCrusader.Micropub.ReviewTest do
 
     defp step(name, args, success \\ :ok) do
       send(self(), {:called, name, args})
-
-      cond do
-        name in Process.get(:failing_steps, []) -> {:ko, :fake_error, name}
-        name in Process.get(:unreachable_steps, []) -> {:ko, :unreachable, :timeout}
-        true -> success
-      end
+      Map.get(Process.get(:step_failures), name, success)
     end
   end
 
-  defp submit(failing_steps \\ []) do
-    Process.put(:failing_steps, failing_steps)
-    Review.submit(FakeBackend, "a/file.yml", "content", "review/branch", "Some title")
+  defp submit(step_failures \\ %{}, title \\ "Some title") do
+    Process.put(:step_failures, step_failures)
+    Review.submit(FakeBackend, "a/file.yml", "content", "review/branch", title)
   end
+
+  defp failure(step), do: {:ko, :fake_error, step}
 
   describe "Review.submit/5" do
     test "creates the branch, commits the file on it and opens a review" do
@@ -55,60 +52,78 @@ defmodule LastCrusader.Micropub.ReviewTest do
     end
 
     test "stops when the branch cannot be created" do
-      assert submit([:create_branch]) == {:ko, :fake_error, :create_branch}
+      assert submit(%{create_branch: failure(:create_branch)}) == failure(:create_branch)
 
       refute_received {:called, :new_file, _}
       refute_received {:called, :delete_branch, _}
     end
 
     test "deletes the branch when the file cannot be committed" do
-      assert submit([:new_file]) == {:ko, :fake_error, :new_file}
+      assert submit(%{new_file: failure(:new_file)}) == failure(:new_file)
 
       refute_received {:called, :open_review, _}
       assert_received {:called, :delete_branch, ["review/branch"]}
     end
 
     test "deletes the branch when the review cannot be opened" do
-      assert submit([:open_review]) == {:ko, :fake_error, :open_review}
+      assert submit(%{open_review: failure(:open_review)}) == failure(:open_review)
 
       assert_received {:called, :delete_branch, ["review/branch"]}
     end
 
     test "keeps the branch when the review may have been opened" do
-      Process.put(:unreachable_steps, [:open_review])
+      unknown_outcome = {:ko, :unknown_outcome, :timeout}
 
-      assert submit() == {:ko, :unreachable, :timeout}
+      assert submit(%{open_review: unknown_outcome}) == unknown_outcome
 
       refute_received {:called, :delete_branch, _}
     end
 
     test "reports the original error when the branch cleanup fails too" do
-      assert submit([:new_file, :delete_branch]) == {:ko, :fake_error, :new_file}
+      assert submit(%{new_file: failure(:new_file), delete_branch: failure(:delete_branch)}) ==
+               failure(:new_file)
+    end
+
+    test "opens the review with a single-line title within the API limit" do
+      long_title = "First line\nsecond line " <> String.duplicate("é", 200)
+
+      assert {:ok, :submitted_for_review} = submit(%{}, long_title)
+
+      assert_received {:called, :open_review, [_branch, title]}
+      assert String.starts_with?(title, "First line second line e")
+      assert length(String.codepoints(title)) == 255
+      assert String.ends_with?(title, "…")
+    end
+  end
+
+  describe "Review.shorten/2" do
+    test "keeps a short text as is" do
+      assert Review.shorten("Author", 80) == "Author"
+    end
+
+    test "puts the text on one line" do
+      assert Review.shorten("Line one\n\n  Line two", 80) == "Line one Line two"
+    end
+
+    test "cuts the text at the given number of code points" do
+      assert Review.shorten("abcdef", 4) == "abc…"
     end
   end
 
   describe "Review.branch_name/2" do
     test "is derived from the prefix and the filename" do
-      assert "comment/content/notes/a-post/comments/1626350400-" <> suffix =
-               Review.branch_name("comment", "content/notes/a-post/comments/1626350400.yml")
-
-      assert suffix =~ ~r/^[0-9a-f]{8}$/
-    end
-
-    test "is unique for each submission of the same file" do
-      filename = "content/notes/a-post/comments/1626350400.yml"
-
-      assert Review.branch_name("comment", filename) != Review.branch_name("comment", filename)
+      assert Review.branch_name("comment", "content/notes/a-post/comments/1626350400-ab12.yml") ==
+               "comment/content/notes/a-post/comments/1626350400-ab12"
     end
 
     test "replaces characters that are not allowed in a git ref" do
-      assert "comment/content/a-b-c-d--e-" <> _ =
-               Review.branch_name("comment", "content/a b~c:d..e.yml")
+      assert Review.branch_name("comment", "content/a b~c:d..e.yml") ==
+               "comment/content/a-b-c-d--e"
     end
 
     test "has no empty path segment" do
-      assert "comment/content/notes/a-post/comments/1-" <> _ =
-               Review.branch_name("comment", "/content//notes/a-post//comments/1.yml")
+      assert Review.branch_name("comment", "/content//notes/a-post//comments/1.yml") ==
+               "comment/content/notes/a-post/comments/1"
     end
   end
 end

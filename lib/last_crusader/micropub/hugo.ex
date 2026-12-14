@@ -70,6 +70,28 @@ defmodule LastCrusader.Micropub.Hugo do
   end
 
   @doc """
+  Content of a comment file (YAML), as read by the Hugo comments partial.
+
+  `link` is optional.
+  """
+  @spec comment_file(String.t(), String.t(), String.t() | nil, String.t()) :: String.t()
+  def comment_file(date, author, link, content) do
+    [
+      {"date", date},
+      {"author", yaml_string(author)},
+      {"link", link && yaml_string(link)},
+      {"comment", yaml_string(content)}
+    ]
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    |> Enum.map_join(fn {key, value} -> "#{key}: #{value}\n" end)
+  end
+
+  # A JSON string is a valid YAML double-quoted scalar: every character that could
+  # end the value or start a new key (quotes, backslashes, line breaks, including the
+  # U+2028/U+2029 ones YAML 1.1 parsers break on) is escaped.
+  defp yaml_string(value), do: Jason.encode!(value, escape: :javascript_safe)
+
+  @doc """
     Retrieves the local file path of a post from its published public URL
   """
   @spec reverse_url(url(), url()) :: String.t()

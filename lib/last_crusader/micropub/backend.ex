@@ -21,7 +21,7 @@ defmodule LastCrusader.Micropub.Backend do
   @doc """
   Opens a pull/merge request from `branch`.
 
-  Returns `{:ko, :unreachable, reason}` when no answer or a server error came back:
+  Returns `{:ko, :unknown_outcome, reason}` when no answer or a server error came back:
   the request may have been opened anyway.
   """
   @callback open_review(branch :: String.t(), title :: String.t()) :: :ok | {:ko, atom(), any()}

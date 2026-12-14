@@ -4,8 +4,13 @@ defmodule LastCrusader.Micropub.Review do
   on a dedicated branch, and a pull/merge request is opened from it.
   """
 
+  # GitHub and GitLab refuse longer pull/merge request titles
+  @max_title_length 255
+
   @doc """
   Creates `branch`, commits `filename` on it and opens a review titled `title`.
+
+  The title is put on one line and shortened to fit GitHub and GitLab limits.
 
   If anything fails after the branch was created, the branch is deleted so that a
   failed submission leaves nothing behind. It is kept when the backend could not tell
@@ -15,16 +20,22 @@ defmodule LastCrusader.Micropub.Review do
           {:ok, :submitted_for_review} | {:ko, atom(), any()}
   def submit(backend, filename, content, branch, title) do
     with :ok <- backend.create_branch(branch),
-         :ok <- commit_and_open_review(backend, filename, content, branch, title) do
+         :ok <-
+           commit_and_open_review(
+             backend,
+             filename,
+             content,
+             branch,
+             shorten(title, @max_title_length)
+           ) do
       {:ok, :submitted_for_review}
     end
   end
 
   @doc """
-  Name of a review branch.
+  Name of the review branch for `filename`, readable by reviewers.
 
-  Derived from the filename so reviewers can tell what it is about, with a random
-  suffix so that concurrent submissions never collide.
+  `filename` must be unique to the submission: the branch name is derived from it.
   """
   @spec branch_name(String.t(), String.t()) :: String.t()
   def branch_name(prefix, filename) do
@@ -35,9 +46,20 @@ defmodule LastCrusader.Micropub.Review do
       |> String.replace(~r/\/+/, "/")
       |> String.trim("/")
 
-    suffix = :crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower)
+    "#{prefix}/#{readable_part}"
+  end
 
-    "#{prefix}/#{readable_part}-#{suffix}"
+  @doc """
+  Puts `text` on one line and cuts it to `max_length` code points, which is what
+  GitHub and GitLab count (not graphemes).
+  """
+  @spec shorten(String.t(), pos_integer()) :: String.t()
+  def shorten(text, max_length) do
+    code_points = text |> String.replace(~r/\s+/, " ") |> String.codepoints()
+
+    if length(code_points) > max_length,
+      do: Enum.join(Enum.take(code_points, max_length - 1)) <> "…",
+      else: Enum.join(code_points)
   end
 
   defp commit_and_open_review(backend, filename, content, branch, title) do
@@ -45,7 +67,7 @@ defmodule LastCrusader.Micropub.Review do
          :ok <- backend.open_review(branch, title) do
       :ok
     else
-      {:ko, :unreachable, _} = unknown_outcome ->
+      {:ko, :unknown_outcome, _} = unknown_outcome ->
         unknown_outcome
 
       error ->
