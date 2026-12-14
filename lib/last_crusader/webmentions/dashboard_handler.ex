@@ -8,7 +8,7 @@ defmodule LastCrusader.Webmentions.DashboardHandler do
   @doc "Handles GET /webmentions: authenticates via token, renders all received webmentions as HTML."
   @spec show(Plug.Conn.t()) :: Plug.Conn.t()
   def show(conn) do
-    token = conn.query_params["token"]
+    token = conn.params["token"]
     expected = Application.get_env(:last_crusader, :webmention_viewer_token)
 
     if token != nil and Plug.Crypto.secure_compare(token, expected) do
@@ -59,11 +59,5 @@ defmodule LastCrusader.Webmentions.DashboardHandler do
 
   defp escape(nil), do: ""
 
-  defp escape(str) do
-    str
-    |> String.replace("&", "&amp;")
-    |> String.replace("<", "&lt;")
-    |> String.replace(">", "&gt;")
-    |> String.replace("\"", "&quot;")
-  end
+  defp escape(str), do: Plug.HTML.html_escape(str)
 end

@@ -6,8 +6,8 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
   @doc "Handles POST /webmention: validates source/target, stores a pending record, triggers async verification."
   @spec receive_webmention(Plug.Conn.t()) :: Plug.Conn.t()
   def receive_webmention(conn) do
-    source = conn.body_params["source"]
-    target = conn.body_params["target"]
+    source = conn.params["source"]
+    target = conn.params["target"]
 
     if valid_url?(source) and valid_url?(target) do
       {:ok, id} = Receiver.accept(source, target)
@@ -23,7 +23,6 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
   end
 
   defp valid_url?(nil), do: false
-  defp valid_url?(""), do: false
 
   defp valid_url?(url) do
     case URI.parse(url) do

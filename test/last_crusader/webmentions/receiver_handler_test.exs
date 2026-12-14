@@ -12,47 +12,27 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
     :ok
   end
 
+  defp post_webmention(body) do
+    conn(:post, "/webmention", body)
+    |> put_req_header("content-type", "application/x-www-form-urlencoded")
+    |> LastCrusader.Router.call(@opts)
+  end
+
   describe "POST /webmention" do
     test "missing source returns 400" do
-      conn =
-        conn(:post, "/webmention", "target=https://mysite.com/note/1")
-        |> put_req_header("content-type", "application/x-www-form-urlencoded")
-
-      conn = LastCrusader.Router.call(conn, @opts)
-
-      assert conn.status == 400
+      assert post_webmention("target=https://mysite.com/note/1").status == 400
     end
 
     test "missing target returns 400" do
-      conn =
-        conn(:post, "/webmention", "source=https://example.com/post")
-        |> put_req_header("content-type", "application/x-www-form-urlencoded")
-
-      conn = LastCrusader.Router.call(conn, @opts)
-
-      assert conn.status == 400
+      assert post_webmention("source=https://example.com/post").status == 400
     end
 
     test "both missing returns 400" do
-      conn =
-        conn(:post, "/webmention", "")
-        |> put_req_header("content-type", "application/x-www-form-urlencoded")
-
-      conn = LastCrusader.Router.call(conn, @opts)
-
-      assert conn.status == 400
+      assert post_webmention("").status == 400
     end
 
     test "valid source and target returns 202" do
-      conn =
-        conn(
-          :post,
-          "/webmention",
-          "source=https://example.com/post&target=https://mysite.com/note/1"
-        )
-        |> put_req_header("content-type", "application/x-www-form-urlencoded")
-
-      conn = LastCrusader.Router.call(conn, @opts)
+      conn = post_webmention("source=https://example.com/post&target=https://mysite.com/note/1")
 
       assert conn.status == 202
     end

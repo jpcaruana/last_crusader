@@ -6,29 +6,30 @@ defmodule LastCrusader.Webmentions.DashboardHandlerTest do
   alias LastCrusader.Repo
 
   @opts LastCrusader.Router.init([])
-  @valid_token "test-secret-token"
 
   setup do
     Repo.delete_all(ReceivedWebmention)
     :ok
   end
 
+  defp get_dashboard(path) do
+    conn(:get, path) |> LastCrusader.Router.call(@opts)
+  end
+
+  defp valid_token, do: Application.fetch_env!(:last_crusader, :webmention_viewer_token)
+
   describe "GET /webmentions" do
     test "no token returns 401" do
-      conn = conn(:get, "/webmentions")
-      conn = LastCrusader.Router.call(conn, @opts)
-      assert conn.status == 401
+      assert get_dashboard("/webmentions").status == 401
     end
 
     test "wrong token returns 401" do
-      conn = conn(:get, "/webmentions?token=wrong-token")
-      conn = LastCrusader.Router.call(conn, @opts)
-      assert conn.status == 401
+      assert get_dashboard("/webmentions?token=wrong-token").status == 401
     end
 
     test "correct token with empty DB returns 200 HTML" do
-      conn = conn(:get, "/webmentions?token=#{@valid_token}")
-      conn = LastCrusader.Router.call(conn, @opts)
+      conn = get_dashboard("/webmentions?token=#{valid_token()}")
+
       assert conn.status == 200
       assert get_resp_header(conn, "content-type") == ["text/html; charset=utf-8"]
     end
@@ -40,8 +41,7 @@ defmodule LastCrusader.Webmentions.DashboardHandlerTest do
         status: "valid"
       })
 
-      conn = conn(:get, "/webmentions?token=#{@valid_token}")
-      conn = LastCrusader.Router.call(conn, @opts)
+      conn = get_dashboard("/webmentions?token=#{valid_token()}")
 
       assert conn.status == 200
       assert conn.resp_body =~ "https://example.com/post"

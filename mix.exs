@@ -84,12 +84,7 @@ defmodule LastCrusader.MixProject do
   defp aliases do
     [
       pkg: ["cmd ./build_container"],
-      sentry_recompile: ["compile", "deps.compile sentry --force"],
-      setup: ["deps.get", "ecto.setup"],
-      "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
-      "ecto.reset": ["ecto.drop", "ecto.setup"]
-      # test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]
-      # test: ["ecto.create", "ecto.migrate", "test"]
+      sentry_recompile: ["compile", "deps.compile sentry --force"]
     ]
   end
 

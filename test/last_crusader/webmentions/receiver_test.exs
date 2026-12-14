@@ -5,6 +5,9 @@ defmodule LastCrusader.Webmentions.ReceiverTest do
   alias LastCrusader.Webmentions.ReceivedWebmention
   alias LastCrusader.Repo
 
+  @source "https://example.com/post"
+  @target "https://mysite.com/note/1"
+
   setup do
     Repo.delete_all(ReceivedWebmention)
     :ok
@@ -12,45 +15,38 @@ defmodule LastCrusader.Webmentions.ReceiverTest do
 
   describe "accept/2" do
     test "stores a pending record and returns {:ok, id}" do
-      source = "https://example.com/post"
-      target = "https://mysite.com/note/1"
-
-      assert {:ok, id} = Receiver.accept(source, target)
+      assert {:ok, id} = Receiver.accept(@source, @target)
       assert is_integer(id)
 
       record = Repo.get!(ReceivedWebmention, id)
-      assert record.source == source
-      assert record.target == target
+      assert record.source == @source
+      assert record.target == @target
       assert record.status == "pending"
     end
   end
 
   describe "verify/3 (synchronous status update)" do
     test "updates status to valid when source links to target" do
-      source = "https://example.com/post"
-      target = "https://mysite.com/note/1"
-      {:ok, id} = Receiver.accept(source, target)
+      {:ok, id} = Receiver.accept(@source, @target)
 
-      mock(fn %{method: :get, url: ^source} ->
-        {:ok, %Tesla.Env{status: 200, body: ~s(<a href="#{target}">link</a>)}}
+      mock(fn %{method: :get, url: @source} ->
+        {:ok, %Tesla.Env{status: 200, body: ~s(<a href="#{@target}">link</a>)}}
       end)
 
-      Receiver.verify(id, source, target)
+      Receiver.verify(id, @source, @target)
 
       record = Repo.get!(ReceivedWebmention, id)
       assert record.status == "valid"
     end
 
     test "updates status to invalid when source does not link to target" do
-      source = "https://example.com/post"
-      target = "https://mysite.com/note/1"
-      {:ok, id} = Receiver.accept(source, target)
+      {:ok, id} = Receiver.accept(@source, @target)
 
-      mock(fn %{method: :get, url: ^source} ->
+      mock(fn %{method: :get, url: @source} ->
         {:ok, %Tesla.Env{status: 200, body: "<p>No links here</p>"}}
       end)
 
-      Receiver.verify(id, source, target)
+      Receiver.verify(id, @source, @target)
 
       record = Repo.get!(ReceivedWebmention, id)
       assert record.status == "invalid"
