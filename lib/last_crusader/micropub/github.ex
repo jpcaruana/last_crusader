@@ -135,6 +135,10 @@ defmodule LastCrusader.Micropub.GitHub do
       {:ok, %Tesla.Env{status: 201}} ->
         :ok
 
+      {:error, reason} ->
+        Logger.error("Github: no answer while opening a review for #{inspect(branch)}")
+        {:ko, :unreachable, reason}
+
       error ->
         Logger.error("Github: Error while opening a pull request for #{inspect(branch)}:")
         {:ko, :github_error, error}

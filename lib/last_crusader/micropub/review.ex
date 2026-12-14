@@ -8,7 +8,8 @@ defmodule LastCrusader.Micropub.Review do
   Creates `branch`, commits `filename` on it and opens a review titled `title`.
 
   If anything fails after the branch was created, the branch is deleted so that a
-  failed submission leaves nothing behind.
+  failed submission leaves nothing behind. It is kept when the backend could not tell
+  whether the review was opened, since deleting the branch would close it.
   """
   @spec submit(module(), String.t(), String.t(), String.t(), String.t()) ::
           {:ok, :submitted_for_review} | {:ko, atom(), any()}
@@ -44,6 +45,9 @@ defmodule LastCrusader.Micropub.Review do
          :ok <- backend.open_review(branch, title) do
       :ok
     else
+      {:ko, :unreachable, _} = unknown_outcome ->
+        unknown_outcome
+
       error ->
         backend.delete_branch(branch)
         error

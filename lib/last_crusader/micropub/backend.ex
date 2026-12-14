@@ -18,6 +18,12 @@ defmodule LastCrusader.Micropub.Backend do
 
   @callback create_branch(branch :: String.t()) :: :ok | {:ko, atom(), any()}
 
+  @doc """
+  Opens a pull/merge request from `branch`.
+
+  Returns `{:ko, :unreachable, reason}` when no answer came back: the request may
+  have been opened anyway.
+  """
   @callback open_review(branch :: String.t(), title :: String.t()) :: :ok | {:ko, atom(), any()}
 
   @callback delete_branch(branch :: String.t()) :: :ok | {:ko, atom(), any()}

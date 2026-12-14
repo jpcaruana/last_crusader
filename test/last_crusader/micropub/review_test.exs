@@ -31,9 +31,11 @@ defmodule LastCrusader.Micropub.ReviewTest do
     defp step(name, args, success \\ :ok) do
       send(self(), {:called, name, args})
 
-      if name in Process.get(:failing_steps, []),
-        do: {:ko, :fake_error, name},
-        else: success
+      cond do
+        name in Process.get(:failing_steps, []) -> {:ko, :fake_error, name}
+        name in Process.get(:unreachable_steps, []) -> {:ko, :unreachable, :timeout}
+        true -> success
+      end
     end
   end
 
@@ -70,6 +72,14 @@ defmodule LastCrusader.Micropub.ReviewTest do
       assert submit([:open_review]) == {:ko, :fake_error, :open_review}
 
       assert_received {:called, :delete_branch, ["review/branch"]}
+    end
+
+    test "keeps the branch when the review may have been opened" do
+      Process.put(:unreachable_steps, [:open_review])
+
+      assert submit() == {:ko, :unreachable, :timeout}
+
+      refute_received {:called, :delete_branch, _}
     end
 
     test "reports the original error when the branch cleanup fails too" do
