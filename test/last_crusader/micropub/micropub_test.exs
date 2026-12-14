@@ -58,6 +58,27 @@ defmodule LastCrusader.Micropub.MicropubTest do
                        }}
     end
 
+    test "two comments on the same page in the same second go to different files" do
+      LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
+
+      params = %{
+        "author" => "Author of the Comment",
+        "original_page" => "https://some.url.fr/notes/2021/07/15/a-post/",
+        "comment" => "Great content!"
+      }
+
+      assert {{:ok, :submitted_for_review}, _} = Micropub.comment(params, now())
+      assert {{:ok, :submitted_for_review}, _} = Micropub.comment(params, now())
+
+      assert_received {:request, :put, first_url, _}
+      assert_received {:request, :put, second_url, _}
+
+      timestamp = Integer.to_string(DateTime.to_unix(now(), :second))
+      assert first_url =~ ~r/\/comments\/#{timestamp}-[0-9a-f]{8}\.yml$/
+      assert second_url =~ ~r/\/comments\/#{timestamp}-[0-9a-f]{8}\.yml$/
+      assert first_url != second_url
+    end
+
     test "the review title fits in one line whatever the author" do
       LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
       page = "https://some.url.fr/notes/2021/07/15/a-post/"
