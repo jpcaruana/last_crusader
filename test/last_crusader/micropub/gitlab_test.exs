@@ -132,12 +132,21 @@ defmodule LastCrusader.Micropub.GitLabTest do
 
       assert_received {:request, :post, @project_url <> "/merge_requests", mr_body}
       assert %{"source_branch" => ^branch, "target_branch" => "main"} = mr_body
+      assert mr_body["remove_source_branch"] == true
     end
 
-    for {failing_step, skipped_steps} <- [
-          create_branch: [:commit, :open_mr],
-          commit: [:open_mr],
-          open_mr: []
+    test "does not delete anything on success" do
+      mock_mr_flow()
+
+      assert {:ok, :pr_created} = new_file_via_pr()
+
+      refute_received {:step, :delete_branch}
+    end
+
+    for {failing_step, skipped_steps, branch_cleaned_up?} <- [
+          {:create_branch, [:commit, :open_mr], false},
+          {:commit, [:open_mr], true},
+          {:open_mr, [], true}
         ] do
       test "fails when #{failing_step} fails" do
         mock_mr_flow(unquote(failing_step))
@@ -147,7 +156,29 @@ defmodule LastCrusader.Micropub.GitLabTest do
         for step <- unquote(skipped_steps) do
           refute_received {:step, ^step}
         end
+
+        if unquote(branch_cleaned_up?) do
+          assert_received {:request, :post, @project_url <> "/repository/branches",
+                           %{"branch" => branch}}
+
+          assert_received {:request, :delete, url, _}
+
+          assert url ==
+                   @project_url <>
+                     "/repository/branches/" <> URI.encode_www_form(branch)
+        else
+          refute_received {:step, :delete_branch}
+        end
       end
+    end
+
+    test "reports the original error when the branch cleanup fails too" do
+      mock_mr_flow(:commit)
+      error_with_cleanup = new_file_via_pr()
+
+      mock_mr_flow([:commit, :delete_branch])
+
+      assert new_file_via_pr() == error_with_cleanup
     end
 
     defp new_file_via_pr do
@@ -161,18 +192,19 @@ defmodule LastCrusader.Micropub.GitLabTest do
       )
     end
 
-    defp mock_mr_flow(failing_step \\ nil) do
+    defp mock_mr_flow(failing_steps \\ []) do
       test_process = self()
 
       mock(fn env ->
         step = mr_flow_step(env)
-        send(test_process, {:request, env.method, env.url, Jason.decode!(env.body)})
+        body = if env.body in [nil, ""], do: nil, else: Jason.decode!(env.body)
+        send(test_process, {:request, env.method, env.url, body})
         send(test_process, {:step, step})
 
-        if step == failing_step do
+        if step in List.wrap(failing_steps) do
           {:ok, %Tesla.Env{status: 400, body: %{"message" => "#{step} failed"}}}
         else
-          {:ok, %Tesla.Env{status: 201, body: %{}}}
+          {:ok, mr_flow_response(step)}
         end
       end)
     end
@@ -184,5 +216,11 @@ defmodule LastCrusader.Micropub.GitLabTest do
       do: :commit
 
     defp mr_flow_step(%{method: :post, url: @project_url <> "/merge_requests"}), do: :open_mr
+
+    defp mr_flow_response(:delete_branch), do: %Tesla.Env{status: 204, body: ""}
+    defp mr_flow_response(_step), do: %Tesla.Env{status: 201, body: %{}}
+
+    defp mr_flow_step(%{method: :delete, url: @project_url <> "/repository/branches/" <> _}),
+      do: :delete_branch
   end
 end
