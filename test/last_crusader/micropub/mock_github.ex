@@ -4,7 +4,17 @@ defmodule LastCrusader.Micropub.MockGithub do
   import Tesla.Mock
 
   def mock_ok_create_pr() do
-    mock(fn
+    test_process = self()
+
+    mock(fn env ->
+      body = if is_binary(env.body), do: Jason.decode!(env.body), else: env.body
+      send(test_process, {:request, env.method, env.url, body})
+      respond_to_create_pr(env)
+    end)
+  end
+
+  defp respond_to_create_pr(env) do
+    case env do
       %{method: :get, url: url} ->
         if String.contains?(url, "/git/refs/heads/") do
           {:ok, %Tesla.Env{status: 200, body: %{"object" => %{"sha" => "abc123sha"}}}}
@@ -21,7 +31,7 @@ defmodule LastCrusader.Micropub.MockGithub do
 
       %{method: :put} ->
         {:ok, %Tesla.Env{status: 201, body: ok_create_body()}}
-    end)
+    end
   end
 
   def mock_ok_update_doc() do

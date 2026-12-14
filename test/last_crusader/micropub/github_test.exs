@@ -60,60 +60,68 @@ defmodule LastCrusader.Micropub.GitHubTest do
     end
   end
 
-  describe "GitHub.new_file_via_pr/6" do
-    test "creates a branch from the base branch, commits the file on it and opens a PR" do
-      mock_pr_flow()
+  describe "GitHub.create_branch/5" do
+    test "creates the branch from the head of the base branch" do
+      mock_recording(fn
+        %{method: :get} -> sha_response("abc123sha")
+        %{method: :post} -> {:ok, %Tesla.Env{status: 201, body: %{}}}
+      end)
 
-      assert new_file_via_pr() == {:ok, :submitted_for_review}
+      assert create_branch() == :ok
 
       assert_received {:request, :get, @repo_url <> "/git/refs/heads/master", _}
-      assert_received {:request, :post, @repo_url <> "/git/refs", create_branch_body}
-      assert %{"ref" => "refs/heads/" <> branch, "sha" => "abc123sha"} = create_branch_body
-      assert branch =~ ~r/^comment\/test-[0-9a-f]{8}$/
 
-      assert_received {:request, :put, @repo_url <> "/contents/test.txt", commit_body}
-      assert commit_body["branch"] == branch
-      assert Base.decode64!(commit_body["content"]) == "this is a text file"
-
-      assert_received {:request, :post, @repo_url <> "/pulls", pr_body}
-      assert %{"head" => ^branch, "base" => "master"} = pr_body
-      refute_received {:step, :delete_branch}
+      assert_received {:request, :post, @repo_url <> "/git/refs",
+                       %{"ref" => "refs/heads/review/branch", "sha" => "abc123sha"}}
     end
 
-    for {failing_step, skipped_steps, branch_cleaned_up?} <- [
-          {:get_base_sha, [:create_branch, :commit, :open_pr], false},
-          {:create_branch, [:commit, :open_pr], false},
-          {:commit, [:open_pr], true},
-          {:open_pr, [], true}
-        ] do
-      test "fails when #{failing_step} fails" do
-        mock_pr_flow(unquote(failing_step))
+    test "fails when the base branch cannot be read" do
+      mock_recording(fn %{method: :get} -> {:ok, %Tesla.Env{status: 404, body: %{}}} end)
 
-        assert {:ko, :github_error, _} = new_file_via_pr()
-
-        for step <- unquote(skipped_steps) do
-          refute_received {:step, ^step}
-        end
-
-        if unquote(branch_cleaned_up?) do
-          assert_received {:request, :post, @repo_url <> "/git/refs",
-                           %{"ref" => "refs/heads/" <> branch}}
-
-          assert_received {:request, :delete, url, _}
-          assert url == @repo_url <> "/git/refs/heads/" <> branch
-        else
-          refute_received {:step, :delete_branch}
-        end
-      end
+      assert {:ko, :github_error, _} = create_branch()
+      refute_received {:request, :post, _, _}
     end
 
-    test "reports the original error when the branch cleanup fails too" do
-      mock_pr_flow(:commit)
-      error_with_cleanup = new_file_via_pr()
+    test "fails when the branch cannot be created" do
+      mock_recording(fn
+        %{method: :get} -> sha_response("abc123sha")
+        %{method: :post} -> {:ok, %Tesla.Env{status: 422, body: %{}}}
+      end)
 
-      mock_pr_flow([:commit, :delete_branch])
+      assert {:ko, :github_error, _} = create_branch()
+    end
+  end
 
-      assert new_file_via_pr() == error_with_cleanup
+  describe "GitHub.open_review/6" do
+    test "opens a pull request from the branch to the base branch" do
+      mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 201, body: %{}}} end)
+
+      assert open_review() == :ok
+
+      assert_received {:request, :post, @repo_url <> "/pulls",
+                       %{"head" => "review/branch", "base" => "master", "title" => "A title"}}
+    end
+
+    test "fails when the pull request cannot be opened" do
+      mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 422, body: %{}}} end)
+
+      assert {:ko, :github_error, _} = open_review()
+    end
+  end
+
+  describe "GitHub.delete_branch/4" do
+    test "deletes the branch" do
+      mock_recording(fn %{method: :delete} -> {:ok, %Tesla.Env{status: 204, body: ""}} end)
+
+      assert delete_branch() == :ok
+
+      assert_received {:request, :delete, @repo_url <> "/git/refs/heads/review/branch", _}
+    end
+
+    test "fails when the branch cannot be deleted" do
+      mock_recording(fn %{method: :delete} -> {:ok, %Tesla.Env{status: 422, body: %{}}} end)
+
+      assert {:ko, :github_error, _} = delete_branch()
     end
   end
 
@@ -341,52 +349,35 @@ defmodule LastCrusader.Micropub.GitHubTest do
     }
   end
 
-  defp new_file_via_pr do
-    GitHub.new_file_via_pr(
-      %{access_token: "secret"},
-      "github_user",
-      "github_repo",
-      "test.txt",
-      "this is a text file",
-      "master"
-    )
-  end
+  @auth %{access_token: "secret"}
 
-  defp mock_pr_flow(failing_steps \\ []) do
+  defp create_branch,
+    do: GitHub.create_branch(@auth, "github_user", "github_repo", "review/branch", "master")
+
+  defp open_review,
+    do:
+      GitHub.open_review(
+        @auth,
+        "github_user",
+        "github_repo",
+        "review/branch",
+        "master",
+        "A title"
+      )
+
+  defp delete_branch,
+    do: GitHub.delete_branch(@auth, "github_user", "github_repo", "review/branch")
+
+  defp sha_response(sha),
+    do: {:ok, %Tesla.Env{status: 200, body: %{"object" => %{"sha" => sha}}}}
+
+  defp mock_recording(respond) do
     test_process = self()
 
     mock(fn env ->
-      step = pr_flow_step(env)
       body = if env.body in [nil, ""], do: nil, else: Jason.decode!(env.body)
       send(test_process, {:request, env.method, env.url, body})
-      send(test_process, {:step, step})
-
-      if step in List.wrap(failing_steps) do
-        {:ok, %Tesla.Env{status: 422, body: %{"message" => "#{step} failed"}}}
-      else
-        {:ok, pr_flow_response(step)}
-      end
+      respond.(env)
     end)
   end
-
-  defp pr_flow_step(%{method: :get, url: @repo_url <> "/git/refs/heads/" <> _}),
-    do: :get_base_sha
-
-  defp pr_flow_step(%{method: :post, url: @repo_url <> "/git/refs"}), do: :create_branch
-  defp pr_flow_step(%{method: :put, url: @repo_url <> "/contents/" <> _}), do: :commit
-  defp pr_flow_step(%{method: :post, url: @repo_url <> "/pulls"}), do: :open_pr
-
-  defp pr_flow_step(%{method: :delete, url: @repo_url <> "/git/refs/heads/" <> _}),
-    do: :delete_branch
-
-  defp pr_flow_response(:get_base_sha),
-    do: %Tesla.Env{status: 200, body: %{"object" => %{"sha" => "abc123sha"}}}
-
-  defp pr_flow_response(:create_branch), do: %Tesla.Env{status: 201, body: %{}}
-  defp pr_flow_response(:commit), do: %Tesla.Env{status: 201, body: ok_create_body()}
-
-  defp pr_flow_response(:delete_branch), do: %Tesla.Env{status: 204, body: ""}
-
-  defp pr_flow_response(:open_pr),
-    do: %Tesla.Env{status: 201, body: %{"html_url" => "https://github.com/u/r/pull/1"}}
 end

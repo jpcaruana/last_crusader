@@ -8,6 +8,7 @@ defmodule LastCrusader.Micropub do
   """
   alias LastCrusader.Micropub.PostTypeDiscovery, as: PostTypeDiscovery
   alias LastCrusader.Micropub.Hugo, as: Hugo
+  alias LastCrusader.Micropub.Review
   alias LastCrusader.Utils.Toml, as: Toml
   alias LastCrusader.Webmentions, as: Webmentions
   alias LastCrusader.Utils.Http, as: Utils
@@ -97,7 +98,16 @@ defmodule LastCrusader.Micropub do
           content: comment_content
         )
 
-      {backend().new_file_via_pr(comment_filename, comment_filecontent), comment_filecontent}
+      submission =
+        Review.submit(
+          backend(),
+          comment_filename,
+          comment_filecontent,
+          Review.branch_name("comment", comment_filename),
+          "Comment submission"
+        )
+
+      {submission, comment_filecontent}
     end
   end
 

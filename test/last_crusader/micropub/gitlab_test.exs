@@ -113,107 +113,80 @@ defmodule LastCrusader.Micropub.GitLabTest do
     end
   end
 
-  describe "GitLab.new_file_via_pr/6" do
-    test "creates a branch from the base branch, commits the file on it and opens a MR" do
-      mock_mr_flow()
+  describe "GitLab.create_branch/5" do
+    test "creates the branch from the base branch" do
+      mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 201, body: %{}}} end)
 
-      assert new_file_via_pr() == {:ok, :submitted_for_review}
+      assert create_branch() == :ok
 
       assert_received {:request, :post, @project_url <> "/repository/branches",
-                       create_branch_body}
-
-      assert %{"branch" => branch, "ref" => "main"} = create_branch_body
-      assert branch =~ ~r/^comment\/test-[0-9a-f]{8}$/
-
-      assert_received {:request, :post, @project_url <> "/repository/files/test.txt", commit_body}
-
-      assert commit_body["branch"] == branch
-      assert Base.decode64!(commit_body["content"]) == "this is a text file"
-
-      assert_received {:request, :post, @project_url <> "/merge_requests", mr_body}
-      assert %{"source_branch" => ^branch, "target_branch" => "main"} = mr_body
-      assert mr_body["remove_source_branch"] == true
-      refute_received {:step, :delete_branch}
+                       %{"branch" => "review/branch", "ref" => "main"}}
     end
 
-    for {failing_step, skipped_steps, branch_cleaned_up?} <- [
-          {:create_branch, [:commit, :open_mr], false},
-          {:commit, [:open_mr], true},
-          {:open_mr, [], true}
-        ] do
-      test "fails when #{failing_step} fails" do
-        mock_mr_flow(unquote(failing_step))
+    test "fails when the branch cannot be created" do
+      mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 400, body: %{}}} end)
 
-        assert {:ko, :gitlab_error, _} = new_file_via_pr()
-
-        for step <- unquote(skipped_steps) do
-          refute_received {:step, ^step}
-        end
-
-        if unquote(branch_cleaned_up?) do
-          assert_received {:request, :post, @project_url <> "/repository/branches",
-                           %{"branch" => branch}}
-
-          assert_received {:request, :delete, url, _}
-
-          assert url ==
-                   @project_url <>
-                     "/repository/branches/" <> URI.encode_www_form(branch)
-        else
-          refute_received {:step, :delete_branch}
-        end
-      end
-    end
-
-    test "reports the original error when the branch cleanup fails too" do
-      mock_mr_flow(:commit)
-      error_with_cleanup = new_file_via_pr()
-
-      mock_mr_flow([:commit, :delete_branch])
-
-      assert new_file_via_pr() == error_with_cleanup
+      assert {:ko, :gitlab_error, _} = create_branch()
     end
   end
 
-  defp new_file_via_pr do
-    GitLab.new_file_via_pr(
-      "https://gitlab.com",
-      "glpat-secret",
-      "namespace%2Frepo",
-      "test.txt",
-      "this is a text file",
-      "main"
-    )
+  describe "GitLab.open_review/6" do
+    test "opens a merge request that removes the branch once merged" do
+      mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 201, body: %{}}} end)
+
+      assert open_review() == :ok
+
+      assert_received {:request, :post, @project_url <> "/merge_requests",
+                       %{
+                         "source_branch" => "review/branch",
+                         "target_branch" => "main",
+                         "title" => "A title",
+                         "remove_source_branch" => true
+                       }}
+    end
+
+    test "fails when the merge request cannot be opened" do
+      mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 409, body: %{}}} end)
+
+      assert {:ko, :gitlab_error, _} = open_review()
+    end
   end
 
-  defp mock_mr_flow(failing_steps \\ []) do
+  describe "GitLab.delete_branch/4" do
+    test "deletes the branch" do
+      mock_recording(fn %{method: :delete} -> {:ok, %Tesla.Env{status: 204, body: ""}} end)
+
+      assert delete_branch() == :ok
+
+      assert_received {:request, :delete, @project_url <> "/repository/branches/review%2Fbranch",
+                       _}
+    end
+
+    test "fails when the branch cannot be deleted" do
+      mock_recording(fn %{method: :delete} -> {:ok, %Tesla.Env{status: 404, body: %{}}} end)
+
+      assert {:ko, :gitlab_error, _} = delete_branch()
+    end
+  end
+
+  @host "https://gitlab.com"
+  @token "glpat-secret"
+  @project "namespace%2Frepo"
+
+  defp create_branch, do: GitLab.create_branch(@host, @token, @project, "review/branch", "main")
+
+  defp open_review,
+    do: GitLab.open_review(@host, @token, @project, "review/branch", "main", "A title")
+
+  defp delete_branch, do: GitLab.delete_branch(@host, @token, @project, "review/branch")
+
+  defp mock_recording(respond) do
     test_process = self()
 
     mock(fn env ->
-      step = mr_flow_step(env)
       body = if env.body in [nil, ""], do: nil, else: Jason.decode!(env.body)
       send(test_process, {:request, env.method, env.url, body})
-      send(test_process, {:step, step})
-
-      if step in List.wrap(failing_steps) do
-        {:ok, %Tesla.Env{status: 400, body: %{"message" => "#{step} failed"}}}
-      else
-        {:ok, mr_flow_response(step)}
-      end
+      respond.(env)
     end)
   end
-
-  defp mr_flow_step(%{method: :post, url: @project_url <> "/repository/branches"}),
-    do: :create_branch
-
-  defp mr_flow_step(%{method: :post, url: @project_url <> "/repository/files/" <> _}),
-    do: :commit
-
-  defp mr_flow_step(%{method: :post, url: @project_url <> "/merge_requests"}), do: :open_mr
-
-  defp mr_flow_step(%{method: :delete, url: @project_url <> "/repository/branches/" <> _}),
-    do: :delete_branch
-
-  defp mr_flow_response(:delete_branch), do: %Tesla.Env{status: 204, body: ""}
-  defp mr_flow_response(_step), do: %Tesla.Env{status: 201, body: %{}}
 end

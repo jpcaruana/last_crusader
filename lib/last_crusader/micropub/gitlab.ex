@@ -4,8 +4,6 @@ defmodule LastCrusader.Micropub.GitLab do
   """
   @behaviour LastCrusader.Micropub.Backend
 
-  alias LastCrusader.Micropub.Backend
-
   require Logger
 
   @impl LastCrusader.Micropub.Backend
@@ -23,20 +21,20 @@ defmodule LastCrusader.Micropub.GitLab do
 
   @impl LastCrusader.Micropub.Backend
   @doc """
-  shortcut for `new_file_via_pr/6`
+  shortcut for `new_file/6`, on the given branch
 
   Uses `Application.get_env/2` for default parameters.
   """
-  @spec new_file_via_pr(String.t(), String.t()) ::
-          {:ko, atom(), any()} | {:ok, :submitted_for_review}
-  def new_file_via_pr(filename, filecontent) do
-    new_file_via_pr(
+  @spec new_file(String.t(), String.t(), String.t()) ::
+          {:ko, atom(), any()} | {:ok, :content_created}
+  def new_file(filename, filecontent, branch) do
+    new_file(
       Application.get_env(:last_crusader, :gitlab_host, "https://gitlab.com"),
       Application.get_env(:last_crusader, :gitlab_token),
       Application.get_env(:last_crusader, :gitlab_project_id),
       filename,
       filecontent,
-      Application.get_env(:last_crusader, :gitlab_branch, "main")
+      branch
     )
   end
 
@@ -69,44 +67,124 @@ defmodule LastCrusader.Micropub.GitLab do
     end
   end
 
+  @impl LastCrusader.Micropub.Backend
   @doc """
-  Creates a commit with the filecontent to GitLab via a merge request
-  """
-  @spec new_file_via_pr(String.t(), String.t(), String.t(), String.t(), String.t(), String.t()) ::
-          {:ko, atom(), any()} | {:ok, :submitted_for_review}
-  def new_file_via_pr(host, token, project_id, filename, filecontent, branch) do
-    review_branch = Backend.review_branch(filename)
+  shortcut for `create_branch/5`
 
-    with :ok <- create_branch(build_client(host, token), project_id, review_branch, branch),
-         :ok <-
-           submit_on_branch(host, token, project_id, filename, filecontent, review_branch, branch) do
-      {:ok, :submitted_for_review}
-    else
+  Uses `Application.get_env/2` for default parameters.
+  """
+  @spec create_branch(String.t()) :: :ok | {:ko, atom(), any()}
+  def create_branch(branch) do
+    create_branch(
+      Application.get_env(:last_crusader, :gitlab_host, "https://gitlab.com"),
+      Application.get_env(:last_crusader, :gitlab_token),
+      Application.get_env(:last_crusader, :gitlab_project_id),
+      branch,
+      Application.get_env(:last_crusader, :gitlab_branch, "main")
+    )
+  end
+
+  @doc """
+  Creates `branch` from `base_branch`
+  """
+  @spec create_branch(String.t(), String.t(), String.t(), String.t(), String.t()) ::
+          :ok | {:ko, atom(), any()}
+  def create_branch(host, token, project_id, branch, base_branch) do
+    body = %{"branch" => branch, "ref" => base_branch}
+
+    case Tesla.post(
+           build_client(host, token),
+           "/api/v4/projects/#{project_id}/repository/branches",
+           body
+         ) do
+      {:ok, %Tesla.Env{status: 201}} ->
+        :ok
+
       error ->
-        Logger.error("GitLab: Error while creating MR for #{inspect(filename)}:")
+        Logger.error("GitLab: Error while creating branch #{inspect(branch)}:")
         {:ko, :gitlab_error, error}
     end
   end
 
-  defp submit_on_branch(
-         host,
-         token,
-         project_id,
-         filename,
-         filecontent,
-         review_branch,
-         base_branch
-       ) do
-    client = build_client(host, token)
+  @impl LastCrusader.Micropub.Backend
+  @doc """
+  shortcut for `open_review/6`
 
-    with {:ok, :content_created} <-
-           new_file(host, token, project_id, filename, filecontent, review_branch),
-         :ok <- create_merge_request(client, project_id, review_branch, base_branch) do
-      :ok
-    else
+  Uses `Application.get_env/2` for default parameters.
+  """
+  @spec open_review(String.t(), String.t()) :: :ok | {:ko, atom(), any()}
+  def open_review(branch, title) do
+    open_review(
+      Application.get_env(:last_crusader, :gitlab_host, "https://gitlab.com"),
+      Application.get_env(:last_crusader, :gitlab_token),
+      Application.get_env(:last_crusader, :gitlab_project_id),
+      branch,
+      Application.get_env(:last_crusader, :gitlab_branch, "main"),
+      title
+    )
+  end
+
+  @doc """
+  Opens a merge request from `branch` to `base_branch`. The branch is removed once merged.
+  """
+  @spec open_review(String.t(), String.t(), String.t(), String.t(), String.t(), String.t()) ::
+          :ok | {:ko, atom(), any()}
+  def open_review(host, token, project_id, branch, base_branch, title) do
+    body = %{
+      "title" => title,
+      "source_branch" => branch,
+      "target_branch" => base_branch,
+      "remove_source_branch" => true
+    }
+
+    case Tesla.post(
+           build_client(host, token),
+           "/api/v4/projects/#{project_id}/merge_requests",
+           body
+         ) do
+      {:ok, %Tesla.Env{status: 201}} ->
+        :ok
+
       error ->
-        delete_branch(client, project_id, review_branch)
-        error
+        Logger.error("GitLab: Error while opening a merge request for #{inspect(branch)}:")
+        {:ko, :gitlab_error, error}
+    end
+  end
+
+  @impl LastCrusader.Micropub.Backend
+  @doc """
+  shortcut for `delete_branch/4`
+
+  Uses `Application.get_env/2` for default parameters.
+  """
+  @spec delete_branch(String.t()) :: :ok | {:ko, atom(), any()}
+  def delete_branch(branch) do
+    delete_branch(
+      Application.get_env(:last_crusader, :gitlab_host, "https://gitlab.com"),
+      Application.get_env(:last_crusader, :gitlab_token),
+      Application.get_env(:last_crusader, :gitlab_project_id),
+      branch
+    )
+  end
+
+  @doc """
+  Deletes `branch`
+  """
+  @spec delete_branch(String.t(), String.t(), String.t(), String.t()) ::
+          :ok | {:ko, atom(), any()}
+  def delete_branch(host, token, project_id, branch) do
+    encoded_branch = URI.encode_www_form(branch)
+
+    case Tesla.delete(
+           build_client(host, token),
+           "/api/v4/projects/#{project_id}/repository/branches/#{encoded_branch}"
+         ) do
+      {:ok, %Tesla.Env{status: 204}} ->
+        :ok
+
+      error ->
+        Logger.error("GitLab: Error while deleting branch #{inspect(branch)}:")
+        {:ko, :gitlab_error, error}
     end
   end
 
@@ -185,50 +263,6 @@ defmodule LastCrusader.Micropub.GitLab do
       error ->
         Logger.error("GitLab: Error while getting file #{inspect(filename)}:")
         {:ko, :gitlab_error, error}
-    end
-  end
-
-  defp create_branch(client, project_id, new_branch, base_branch) do
-    body = %{
-      "branch" => new_branch,
-      "ref" => base_branch
-    }
-
-    case Tesla.post(client, "/api/v4/projects/#{project_id}/repository/branches", body) do
-      {:ok, %Tesla.Env{status: 201}} -> :ok
-      {:ok, %Tesla.Env{status: _}} -> :error
-      error -> error
-    end
-  end
-
-  defp delete_branch(client, project_id, branch) do
-    encoded_branch = URI.encode_www_form(branch)
-
-    case Tesla.delete(
-           client,
-           "/api/v4/projects/#{project_id}/repository/branches/#{encoded_branch}"
-         ) do
-      {:ok, %Tesla.Env{status: 204}} ->
-        :ok
-
-      error ->
-        Logger.warning("GitLab: could not delete branch #{branch}: #{inspect(error)}")
-        :error
-    end
-  end
-
-  defp create_merge_request(client, project_id, head_branch, base_branch) do
-    body = %{
-      "title" => "Comment submission",
-      "source_branch" => head_branch,
-      "target_branch" => base_branch,
-      "remove_source_branch" => true
-    }
-
-    case Tesla.post(client, "/api/v4/projects/#{project_id}/merge_requests", body) do
-      {:ok, %Tesla.Env{status: 201}} -> :ok
-      {:ok, %Tesla.Env{status: _}} -> :error
-      error -> error
     end
   end
 
