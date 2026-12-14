@@ -75,14 +75,6 @@ defmodule LastCrusader.Micropub do
     comment_date = Hugo.convert_date_to_hugo_format(now)
     comment_link = params["link"]
 
-    comment_yml_template = """
-    date: <%= date %>
-    author: <%= author %><%= if link != nil do %>
-    link: <%= link %><% end %>
-    comment: |
-      <%= content %>
-    """
-
     with :ok <- all_not_nil?([original_page, comment_author, comment_content]),
          :ok <- all_strings?([original_page, comment_author, comment_content, comment_link]),
          fileroot <-
@@ -93,12 +85,14 @@ defmodule LastCrusader.Micropub do
         "#{fileroot}/comments/#{DateTime.to_unix(now, :second)}-#{random_suffix()}.yml"
 
       comment_filecontent =
-        EEx.eval_string(comment_yml_template,
-          date: comment_date,
-          author: comment_author,
-          link: comment_link,
-          content: comment_content
-        )
+        [
+          {"date", comment_date},
+          {"author", yaml_string(comment_author)},
+          {"link", comment_link && yaml_string(comment_link)},
+          {"comment", yaml_string(comment_content)}
+        ]
+        |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+        |> Enum.map_join(fn {key, value} -> "#{key}: #{value}\n" end)
 
       submission =
         Review.submit(
@@ -112,6 +106,11 @@ defmodule LastCrusader.Micropub do
       {submission, comment_filecontent}
     end
   end
+
+  # A JSON string is a valid YAML double-quoted scalar: every character that could
+  # end the value or start a new key (quotes, backslashes, line breaks, including the
+  # U+2028/U+2029 ones YAML 1.1 parsers break on) is escaped.
+  defp yaml_string(value), do: Jason.encode!(value, escape: :javascript_safe)
 
   defp random_suffix, do: :crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower)
 

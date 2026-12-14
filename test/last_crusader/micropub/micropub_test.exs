@@ -38,10 +38,9 @@ defmodule LastCrusader.Micropub.MicropubTest do
 
       expected_text = """
       date: 2015-01-24T00:50:07+01:00
-      author: Author of the Comment
-      link: https://some-user-page.com/
-      comment: |
-        This is the comment: Great content!
+      author: "Author of the Comment"
+      link: "https://some-user-page.com/"
+      comment: "This is the comment: Great content!"
       """
 
       assert {{:ok, :submitted_for_review}, expected_text} == Micropub.comment(params, now())
@@ -133,6 +132,39 @@ defmodule LastCrusader.Micropub.MicropubTest do
       end
     end
 
+    test "user input cannot inject YAML" do
+      LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
+
+      params = %{
+        "author" => "Mallory\nlink: javascript:alert(1)",
+        "original_page" => "https://some.url.fr/notes/2021/07/15/a-post/",
+        "comment" => "First line\nauthor: \"someone else\"\n\\ end",
+        "link" => "https://mallory.example/\ncomment: replaced"
+      }
+
+      expected_text = """
+      date: 2015-01-24T00:50:07+01:00
+      author: "Mallory\\nlink: javascript:alert(1)"
+      link: "https://mallory.example/\\ncomment: replaced"
+      comment: "First line\\nauthor: \\"someone else\\"\\n\\\\ end"
+      """
+
+      assert {{:ok, :submitted_for_review}, expected_text} == Micropub.comment(params, now())
+    end
+
+    test "unicode line separators are escaped too" do
+      LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
+
+      params = %{
+        "author" => "Author",
+        "original_page" => "https://some.url.fr/notes/2021/07/15/a-post/",
+        "comment" => "before\u2028after\u2029end"
+      }
+
+      assert {{:ok, :submitted_for_review}, text} = Micropub.comment(params, now())
+      assert text =~ ~S(comment: "before\u2028after\u2029end")
+    end
+
     test "success (link is not mandatory)" do
       LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
 
@@ -144,9 +176,8 @@ defmodule LastCrusader.Micropub.MicropubTest do
 
       expected_text = """
       date: 2015-01-24T00:50:07+01:00
-      author: Author of the Comment
-      comment: |
-        This is the comment: Great content!
+      author: "Author of the Comment"
+      comment: "This is the comment: Great content!"
       """
 
       assert {{:ok, :submitted_for_review}, expected_text} == Micropub.comment(params, now())
