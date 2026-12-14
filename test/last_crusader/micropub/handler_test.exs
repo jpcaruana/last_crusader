@@ -149,6 +149,25 @@ defmodule LastCrusader.Micropub.MicropubHandlerTest do
       assert conn.status == 202
     end
 
+    test "it should not invite a resubmission when the review may have been opened" do
+      LastCrusader.Micropub.MockGithub.mock_create_pr_timeout()
+
+      params = %{
+        "author" => "Author of the Comment",
+        "original_page" => "https://some.url.fr/notes/2021/07/15/a-post/",
+        "comment" => "This is the comment: Great content!"
+      }
+
+      conn =
+        conn(:post, "/comment", Json.encode!(params))
+        |> put_req_header("content-type", "application/json")
+
+      conn = LastCrusader.Router.call(conn, @opts)
+
+      assert conn.state == :sent
+      assert conn.status == 504
+    end
+
     test "it should accept form-urlencoded requests" do
       LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
 
