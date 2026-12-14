@@ -104,7 +104,7 @@ defmodule LastCrusader.Micropub do
           comment_filename,
           comment_filecontent,
           Review.branch_name("comment", comment_filename),
-          "Comment submission"
+          "Comment by #{comment_author} on #{original_page}"
         )
 
       {submission, comment_filecontent}
