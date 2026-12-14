@@ -145,6 +145,12 @@ defmodule LastCrusader.Micropub.GitLabTest do
                        }}
     end
 
+    test "tells when GitLab answered with a server error" do
+      mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 502, body: ""}} end)
+
+      assert {:ko, :unreachable, %Tesla.Env{status: 502}} = open_review()
+    end
+
     test "tells when GitLab could not be reached" do
       mock_recording(fn %{method: :post} -> {:error, :timeout} end)
 
