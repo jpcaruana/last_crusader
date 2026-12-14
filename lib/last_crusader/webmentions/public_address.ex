@@ -95,13 +95,13 @@ defmodule LastCrusader.Webmentions.PublicAddress do
   def public_ip?(ip = {_, _, _, _}),
     do: not Enum.any?(@internal_ipv4, &in_range?(ip, &1))
 
-  def public_ip?(ip = {_, high_6to4, low_6to4, _, _, _, high, low}) do
+  def public_ip?(ip = {_, high_6to4, low_6to4, _, _, _, _, _}) do
     cond do
       Enum.any?(@ipv4_suffix_ipv6, &in_range?(ip, &1)) ->
-        public_ip?(ipv4(high, low))
+        public_ip?(:inet.ipv4_mapped_ipv6_address(ip))
 
       in_range?(ip, @six_to_four) ->
-        public_ip?(ipv4(high_6to4, low_6to4))
+        public_ip?(:inet.ipv4_mapped_ipv6_address({0, 0, 0, 0, 0, 0, high_6to4, low_6to4}))
 
       Enum.any?(@internal_ipv6, &in_range?(ip, &1)) ->
         false
@@ -111,9 +111,9 @@ defmodule LastCrusader.Webmentions.PublicAddress do
     end
   end
 
-  defp ipv4(high, low), do: {high >>> 8, high &&& 0xFF, low >>> 8, low &&& 0xFF}
-
-  defp host(url) do
+  @doc "Host of the URL, lowercased and without a trailing dot."
+  @spec host(String.t()) :: String.t()
+  def host(url) do
     url
     |> URI.parse()
     |> Map.get(:host)

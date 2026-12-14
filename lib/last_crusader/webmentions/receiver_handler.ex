@@ -46,9 +46,8 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
     end
   end
 
-  defp on_this_site?(target), do: host(target) == host(Application.get_env(:last_crusader, :me))
-
-  defp host(url), do: url |> URI.parse() |> Map.get(:host) |> to_string() |> String.downcase()
+  defp on_this_site?(target),
+    do: PublicAddress.host(target) == PublicAddress.host(Application.get_env(:last_crusader, :me))
 
   @default_trusted_proxies [{127, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 0, 1}]
 
@@ -74,11 +73,7 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
   end
 
   # Dual-stack sockets show IPv4 peers as IPv4-mapped IPv6 addresses (::ffff:a.b.c.d).
-  defp unmap({0, 0, 0, 0, 0, 0xFFFF, high, low}),
-    do:
-      {Bitwise.bsr(high, 8), Bitwise.band(high, 0xFF), Bitwise.bsr(low, 8),
-       Bitwise.band(low, 0xFF)}
-
+  defp unmap(ip = {0, 0, 0, 0, 0, 0xFFFF, _, _}), do: :inet.ipv4_mapped_ipv6_address(ip)
   defp unmap(ip), do: ip
 
   # A single IPv6 client usually holds a whole /64.

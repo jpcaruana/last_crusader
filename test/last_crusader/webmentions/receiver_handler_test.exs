@@ -12,8 +12,11 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
     :ok
   end
 
-  defp post_webmention(body) do
-    conn(:post, "/webmention", body)
+  defp post_webmention(body, headers \\ []) do
+    headers
+    |> Enum.reduce(conn(:post, "/webmention", body), fn {name, value}, conn ->
+      put_req_header(conn, name, value)
+    end)
     |> put_req_header("content-type", "application/x-www-form-urlencoded")
     |> LastCrusader.Router.call(@opts)
   end
@@ -92,12 +95,7 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
       on_exit(fn -> Application.put_env(:last_crusader, :webmention_rate_limit, previous) end)
     end
 
-    defp post_from(forwarded_for) do
-      conn(:post, "/webmention", "")
-      |> put_req_header("content-type", "application/x-www-form-urlencoded")
-      |> put_req_header("x-forwarded-for", forwarded_for)
-      |> LastCrusader.Router.call(@opts)
-    end
+    defp post_from(forwarded_for), do: post_webmention("", [{"x-forwarded-for", forwarded_for}])
 
     test "the 11th request in a window from the same client IP returns 429" do
       for _ <- 1..10, do: assert(post_from("198.51.100.1").status == 400)

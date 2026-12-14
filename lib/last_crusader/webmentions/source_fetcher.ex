@@ -1,6 +1,6 @@
 defmodule LastCrusader.Webmentions.SourceFetcher do
   @moduledoc """
-  Fetches a webmention source with a single GET, without following redirects.
+  Fetches webmention sources.
 
   The host is resolved once, checked against internal addresses, and the connection goes to that
   very address, so a DNS answer that changes in between cannot redirect it. Only ports 80 and 443
@@ -18,16 +18,44 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
     allowed_ports: [80, 443]
   ]
 
-  @doc """
-  Deadline, in `System.monotonic_time(:millisecond)`, for a whole check made of several fetches
-  (redirects): pass it to each `fetch/2`.
-  """
-  @spec check_deadline() :: integer()
-  def check_deadline, do: now() + config()[:total_timeout]
+  @max_redirects 3
+  @redirect_statuses [301, 302, 303, 307, 308]
 
-  @doc "Longest time a check bounded by `check_deadline/0` can take, in milliseconds."
+  @doc "Longest time `fetch_following/1` can take, in milliseconds."
   @spec total_timeout() :: pos_integer()
   def total_timeout, do: config()[:total_timeout]
+
+  @doc """
+  GETs the URL and follows up to 3 redirects, each hop checked like `fetch/2`, within `total_timeout/0`.
+
+  Returns the body of the final successful response, with the URL it came from.
+  """
+  @spec fetch_following(String.t()) :: {:ok, binary(), String.t()} | {:error, term()}
+  def fetch_following(url), do: follow(url, @max_redirects, now() + total_timeout())
+
+  defp follow(url, redirects_left, deadline) do
+    with {:ok, response} <- fetch(url, deadline) do
+      handle_response(response, url, redirects_left, deadline)
+    end
+  end
+
+  defp handle_response(%{status: status, headers: headers}, url, redirects_left, deadline)
+       when status in @redirect_statuses and redirects_left > 0 do
+    case List.keyfind(headers, "location", 0) do
+      {_, location} ->
+        follow(url |> URI.merge(location) |> to_string(), redirects_left - 1, deadline)
+
+      nil ->
+        {:error, :redirect_without_location}
+    end
+  end
+
+  defp handle_response(%{status: status, body: body}, url, _redirects_left, _deadline)
+       when status in 200..299,
+       do: {:ok, body, url}
+
+  defp handle_response(%{status: status}, _url, _redirects_left, _deadline),
+    do: {:error, {:status, status}}
 
   @doc "GETs the URL, giving up at `deadline` at the latest; see the module documentation."
   @spec fetch(String.t(), integer() | :infinity) :: {:ok, response()} | {:error, term()}
@@ -47,8 +75,7 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
              transport_opts: [timeout: connect_timeout]
            ),
          {:ok, conn, ref} <- Mint.HTTP1.request(conn, "GET", request_target(uri), [], nil) do
-      limits = %{deadline: deadline, max_body_bytes: config[:max_body_bytes]}
-      receive_response(conn, ref, limits, %{status: nil, headers: [], body: [], size: 0})
+      receive_response(conn, ref, %{deadline: deadline, max_body_bytes: config[:max_body_bytes]})
     else
       {:error, _conn, reason} -> {:error, reason}
       error -> error
@@ -82,18 +109,17 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
     if query, do: path <> "?" <> query, else: path
   end
 
-  defp receive_response(conn, ref, limits, response) do
-    timeout = max(limits.deadline - now(), 0)
+  defp receive_response(conn, ref, limits) do
+    result = receive_parts(conn, ref, limits, %{status: nil, headers: [], body: [], size: 0})
+    Mint.HTTP1.close(conn)
+    result
+  end
 
-    case Mint.HTTP1.recv(conn, 0, timeout) do
+  defp receive_parts(conn, ref, limits, response) do
+    case Mint.HTTP1.recv(conn, 0, max(limits.deadline - now(), 0)) do
       {:ok, conn, parts} ->
-        case Enum.reduce_while(parts, {:cont, response}, &handle_part(&1, &2, ref, limits)) do
-          {:cont, response} ->
-            receive_response(conn, ref, limits, response)
-
+        case Enum.reduce_while(parts, response, &handle_part(&1, &2, ref, limits)) do
           {:done, response} ->
-            Mint.HTTP1.close(conn)
-
             {:ok,
              %{
                status: response.status,
@@ -102,35 +128,36 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
              }}
 
           {:error, reason} ->
-            Mint.HTTP1.close(conn)
             {:error, reason}
+
+          response ->
+            receive_parts(conn, ref, limits, response)
         end
 
-      {:error, conn, reason, _parts} ->
-        Mint.HTTP1.close(conn)
+      {:error, _conn, reason, _parts} ->
         {:error, reason}
     end
   end
 
-  defp handle_part({:status, ref, status}, {:cont, response}, ref, _limits),
-    do: {:cont, {:cont, %{response | status: status}}}
+  defp handle_part({:status, ref, status}, response, ref, _limits),
+    do: {:cont, %{response | status: status}}
 
-  defp handle_part({:headers, ref, headers}, {:cont, response}, ref, limits) do
+  defp handle_part({:headers, ref, headers}, response, ref, limits) do
     if announced_size(headers) > limits.max_body_bytes,
       do: {:halt, {:error, :body_too_large}},
-      else: {:cont, {:cont, %{response | headers: headers}}}
+      else: {:cont, %{response | headers: headers}}
   end
 
-  defp handle_part({:data, ref, data}, {:cont, response}, ref, limits) do
+  defp handle_part({:data, ref, data}, response, ref, limits) do
     size = response.size + byte_size(data)
 
     if size > limits.max_body_bytes,
       do: {:halt, {:error, :body_too_large}},
-      else: {:cont, {:cont, %{response | body: [response.body, data], size: size}}}
+      else: {:cont, %{response | body: [response.body, data], size: size}}
   end
 
-  defp handle_part({:done, ref}, {:cont, response}, ref, _limits), do: {:halt, {:done, response}}
-  defp handle_part(_part, acc, _ref, _limits), do: {:cont, acc}
+  defp handle_part({:done, ref}, response, ref, _limits), do: {:halt, {:done, response}}
+  defp handle_part(_part, response, _ref, _limits), do: {:cont, response}
 
   defp announced_size(headers) do
     with {_, value} <- List.keyfind(headers, "content-length", 0),

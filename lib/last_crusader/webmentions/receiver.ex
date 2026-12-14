@@ -57,9 +57,6 @@ defmodule LastCrusader.Webmentions.Receiver do
     |> Stream.run()
   end
 
-  @max_redirects 3
-  @redirect_statuses [301, 302, 303, 307, 308]
-
   # Anything going wrong while checking the source must still settle the webmention, not leave it pending.
   defp safely_links_to?(source, target) do
     links_to?(source, target)
@@ -70,48 +67,18 @@ defmodule LastCrusader.Webmentions.Receiver do
   end
 
   defp links_to?(source, target) do
-    case fetch(source, @max_redirects, SourceFetcher.check_deadline()) do
-      {:ok, body, final_url} ->
-        case Floki.parse_document(body) do
-          {:ok, document} ->
-            document
-            |> Floki.find("a[href], link[href]")
-            |> Floki.attribute("href")
-            |> Enum.any?(&(absolute_link(&1, final_url) == normalize(target)))
+    with {:ok, body, final_url} <- SourceFetcher.fetch_following(source),
+         {:ok, document} <- Floki.parse_document(body) do
+      normalized_target = normalize(target)
 
-          _ ->
-            false
-        end
-
-      :error ->
-        false
+      document
+      |> Floki.find("a[href], link[href]")
+      |> Floki.attribute("href")
+      |> Enum.any?(&(absolute_link(&1, final_url) == normalized_target))
+    else
+      _ -> false
     end
   end
-
-  # Redirects are followed here rather than by the fetcher, so that every hop goes through its address check.
-  defp fetch(url, redirects_left, deadline) do
-    case SourceFetcher.fetch(url, deadline) do
-      {:ok, response} -> handle_response(response, url, redirects_left, deadline)
-      {:error, _reason} -> :error
-    end
-  end
-
-  defp handle_response(%{status: status, headers: headers}, url, redirects_left, deadline)
-       when status in @redirect_statuses and redirects_left > 0 do
-    case List.keyfind(headers, "location", 0) do
-      {_, location} ->
-        fetch(url |> URI.merge(location) |> to_string(), redirects_left - 1, deadline)
-
-      nil ->
-        :error
-    end
-  end
-
-  defp handle_response(%{status: status, body: body}, url, _redirects_left, _deadline)
-       when status in 200..299,
-       do: {:ok, body, url}
-
-  defp handle_response(_response, _url, _redirects_left, _deadline), do: :error
 
   # Links are compared without fragment and with a lowercase host, after resolving relative ones
   # against the URL the page was actually served from.

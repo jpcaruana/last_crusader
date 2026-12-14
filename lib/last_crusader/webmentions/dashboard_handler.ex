@@ -18,7 +18,7 @@ defmodule LastCrusader.Webmentions.DashboardHandler do
 
     if authorized?(password(conn), expected) do
       records =
-        Repo.all(from(r in ReceivedWebmention, order_by: [desc: r.inserted_at], limit: @max_rows))
+        Repo.all(from(r in ReceivedWebmention, order_by: [desc: r.id], limit: @max_rows))
 
       html = render(records)
 
@@ -74,8 +74,6 @@ defmodule LastCrusader.Webmentions.DashboardHandler do
     </html>
     """
   end
-
-  defp escape(nil), do: ""
 
   defp escape(str), do: Plug.HTML.html_escape(str)
 end
