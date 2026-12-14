@@ -117,5 +117,19 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
       assert post.().status == 429
       assert post_from("198.51.100.6").status == 400
     end
+
+    test "X-Forwarded-For is ignored when the request does not come from a trusted proxy" do
+      post = fn n ->
+        conn(:post, "/webmention", "")
+        |> put_req_header("content-type", "application/x-www-form-urlencoded")
+        |> put_req_header("x-forwarded-for", "203.0.113.#{n}")
+        |> Map.put(:remote_ip, {198, 51, 100, 10})
+        |> LastCrusader.Router.call(@opts)
+      end
+
+      for n <- 1..10, do: post.(n)
+
+      assert post.(11).status == 429
+    end
   end
 end

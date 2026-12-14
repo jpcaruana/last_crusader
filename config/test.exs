@@ -43,7 +43,14 @@ config :last_crusader, LastCrusader.Repo,
 config :last_crusader,
   webmention_viewer_token: "test-secret-token",
   host_resolver: LastCrusader.Test.StaticHostResolver,
-  webmention_rate_limit: [limit: 1_000, window_ms: 60_000]
+  webmention_rate_limit: [limit: 1_000, window_ms: 60_000],
+  # extra_allowed_ips lets tests fetch sources from a local server
+  webmention_fetch: [
+    connect_timeout: 300,
+    timeout: 300,
+    max_body_bytes: 2_000,
+    extra_allowed_ips: [{127, 0, 0, 1}]
+  ]
 
 config :sentry,
   environment_name: :test

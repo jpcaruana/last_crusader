@@ -58,9 +58,16 @@ server {
   - Never pass the client's own `X-Forwarded-For` through unchanged: the rightmost entry would then be
     whatever the client wrote.
 
-**Do not expose the app's port.** It listens on all interfaces, and anyone who reaches it
-directly can send any `X-Forwarded-For` and bypass the rate limit. Firewall it so that only
-nginx can connect.
+The app only reads `X-Forwarded-For` on requests coming from a trusted proxy: by default
+nginx on the same machine (`127.0.0.1` or `::1`). For any other peer it uses the connection's
+address, so a client reaching the app's port directly cannot choose its IP. If nginx runs on
+another machine, list its address:
+
+```elixir
+config :last_crusader, trusted_proxies: [{10, 0, 0, 2}]
+```
+
+The app's port still should not be exposed: firewall it so that only nginx can connect.
 
 **If something else sits in front of nginx** (a CDN, a load balancer), `$remote_addr` is that
 proxy's address, not the client's. Let nginx recover the client address with the

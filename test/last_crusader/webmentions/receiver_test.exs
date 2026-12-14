@@ -1,6 +1,6 @@
 defmodule LastCrusader.Webmentions.ReceiverTest do
   use ExUnit.Case, async: false
-  import Tesla.Mock
+  alias LastCrusader.Test.SourceServer
   alias LastCrusader.Webmentions.Receiver
   alias LastCrusader.Webmentions.ReceivedWebmention
   alias LastCrusader.Repo
@@ -37,123 +37,79 @@ defmodule LastCrusader.Webmentions.ReceiverTest do
     end
   end
 
-  describe "verify/1 (synchronous status update)" do
-    test "updates status to valid when source links to target" do
-      {:ok, webmention} = Receiver.accept(@source, @target)
-
-      mock(fn %{method: :get, url: @source} ->
-        {:ok, %Tesla.Env{status: 200, body: ~s(<a href="#{@target}">link</a>)}}
-      end)
-
-      Receiver.verify(webmention)
-
-      record = Repo.get!(ReceivedWebmention, webmention.id)
-      assert record.status == "valid"
+  describe "verify/1" do
+    setup do
+      %{port: SourceServer.port(start_supervised!(SourceServer))}
     end
 
-    test "updates status to invalid when source does not link to target" do
-      {:ok, webmention} = Receiver.accept(@source, @target)
-
-      mock(fn %{method: :get, url: @source} ->
-        {:ok, %Tesla.Env{status: 200, body: "<p>No links here</p>"}}
-      end)
-
+    defp verify_source(source) do
+      {:ok, webmention} = Receiver.accept(source, @target)
       Receiver.verify(webmention)
-
-      record = Repo.get!(ReceivedWebmention, webmention.id)
-      assert record.status == "invalid"
+      Repo.get!(ReceivedWebmention, webmention.id).status
     end
 
-    test "does not follow a redirect to an internal address" do
-      {:ok, webmention} = Receiver.accept(@source, @target)
-      internal = "http://169.254.169.254/latest/meta-data/"
+    test "marks the webmention valid when the source links to the target", %{port: port} do
+      assert verify_source("http://blog.test:#{port}/links") == "valid"
+    end
 
-      mock(fn
-        %{method: :get, url: @source} ->
-          {:ok, %Tesla.Env{status: 302, headers: [{"location", internal}]}}
+    test "marks the webmention invalid when the source does not link to the target", %{port: port} do
+      assert verify_source("http://blog.test:#{port}/nolink") == "invalid"
+    end
 
-        %{method: :get, url: ^internal} ->
-          send(self(), :internal_fetched)
-          {:ok, %Tesla.Env{status: 200, body: ~s(<a href="#{@target}">link</a>)}}
-      end)
-
-      Receiver.verify(webmention)
-
-      refute_received :internal_fetched
-      assert Repo.get!(ReceivedWebmention, webmention.id).status == "invalid"
+    test "does not follow a redirect to an internal address", %{port: port} do
+      assert verify_source("http://blog.test:#{port}/redirect-internal") == "invalid"
     end
 
     test "does not fetch a source whose host resolves to an internal address" do
-      source = "https://blog.internal.example/post"
-      {:ok, webmention} = Receiver.accept(source, @target)
-
-      mock(fn %{method: :get, url: ^source} ->
-        send(self(), :internal_fetched)
-        {:ok, %Tesla.Env{status: 200, body: ~s(<a href="#{@target}">link</a>)}}
-      end)
-
-      Receiver.verify(webmention)
-
-      refute_received :internal_fetched
-      assert Repo.get!(ReceivedWebmention, webmention.id).status == "invalid"
+      assert verify_source("http://blog.internal.example/post") == "invalid"
     end
 
-    test "follows a relative redirect to a page linking to the target" do
-      {:ok, webmention} = Receiver.accept(@source, @target)
-      moved = "https://example.com/moved"
-
-      mock(fn
-        %{method: :get, url: @source} ->
-          {:ok, %Tesla.Env{status: 301, headers: [{"location", "/moved"}]}}
-
-        %{method: :get, url: ^moved} ->
-          {:ok, %Tesla.Env{status: 200, body: ~s(<a href="#{@target}">link</a>)}}
-      end)
-
-      Receiver.verify(webmention)
-
-      assert Repo.get!(ReceivedWebmention, webmention.id).status == "valid"
+    test "follows a relative redirect to a page linking to the target", %{port: port} do
+      assert verify_source("http://blog.test:#{port}/moved") == "valid"
     end
 
-    test "gives up after 3 redirects" do
-      {:ok, webmention} = Receiver.accept(@source, @target)
-
-      mock(fn
-        %{method: :get, url: "https://example.com/hop/4"} ->
-          {:ok, %Tesla.Env{status: 200, body: ~s(<a href="#{@target}">link</a>)}}
-
-        %{method: :get, url: url} ->
-          next =
-            case url do
-              @source -> 1
-              "https://example.com/hop/" <> n -> String.to_integer(n) + 1
-            end
-
-          {:ok, %Tesla.Env{status: 302, headers: [{"location", "/hop/#{next}"}]}}
-      end)
-
-      Receiver.verify(webmention)
-
-      assert Repo.get!(ReceivedWebmention, webmention.id).status == "invalid"
+    test "gives up after 3 redirects", %{port: port} do
+      assert verify_source("http://blog.test:#{port}/hop/3") == "valid"
+      assert verify_source("http://blog.test:#{port}/hop/0") == "invalid"
     end
 
-    test "a stale verification does not overwrite the result of a newer one" do
-      {:ok, stale} = Receiver.accept(@source, @target)
-      {:ok, current} = Receiver.accept(@source, @target)
+    test "marks the webmention invalid when fetching the source raises" do
+      assert verify_source("http://crash.test/post") == "invalid"
+    end
 
-      mock(fn %{method: :get, url: @source} ->
-        {:ok, %Tesla.Env{status: 200, body: "<p>Link removed</p>"}}
-      end)
-
-      Receiver.verify(current)
-
-      mock(fn %{method: :get, url: @source} ->
-        {:ok, %Tesla.Env{status: 200, body: ~s(<a href="#{@target}">link</a>)}}
-      end)
+    test "drops the result of a verification started before the webmention was received again",
+         %{port: port} do
+      source = "http://blog.test:#{port}/links"
+      {:ok, stale} = Receiver.accept(source, @target)
+      {:ok, _current} = Receiver.accept(source, @target)
 
       Receiver.verify(stale)
 
-      assert Repo.get!(ReceivedWebmention, current.id).status == "invalid"
+      assert Repo.get!(ReceivedWebmention, stale.id).status == "pending"
+    end
+  end
+
+  describe "verify_pending/0" do
+    test "verifies the webmentions still pending, and only those" do
+      port = SourceServer.port(start_supervised!(SourceServer))
+
+      pending =
+        Repo.insert!(%ReceivedWebmention{
+          source: "http://blog.test:#{port}/links",
+          target: @target
+        })
+
+      settled =
+        Repo.insert!(%ReceivedWebmention{
+          source: "http://blog.test:#{port}/nolink",
+          target: @target,
+          status: "valid"
+        })
+
+      Receiver.verify_pending()
+
+      assert Repo.get!(ReceivedWebmention, pending.id).status == "valid"
+      assert Repo.get!(ReceivedWebmention, settled.id).status == "valid"
     end
   end
 end

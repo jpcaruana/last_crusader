@@ -2,7 +2,7 @@ defmodule LastCrusader.Webmentions.Receiver do
   @moduledoc false
   import Ecto.Query
   alias LastCrusader.Repo
-  alias LastCrusader.Webmentions.PublicAddress
+  alias LastCrusader.Webmentions.SourceFetcher
   alias LastCrusader.Webmentions.ReceivedWebmention
   require Logger
 
@@ -31,7 +31,7 @@ defmodule LastCrusader.Webmentions.Receiver do
   """
   @spec verify(ReceivedWebmention.t()) :: :ok
   def verify(%ReceivedWebmention{id: id, attempt: attempt, source: source, target: target}) do
-    status = if links_to?(source, target), do: "valid", else: "invalid"
+    status = if safely_links_to?(source, target), do: "valid", else: "invalid"
 
     from(r in ReceivedWebmention, where: r.id == ^id and r.attempt == ^attempt)
     |> Repo.update_all(set: [status: status])
@@ -40,8 +40,34 @@ defmodule LastCrusader.Webmentions.Receiver do
     :ok
   end
 
+  @doc """
+  Verifies every webmention still pending, and waits for the results.
+
+  Run at startup for the webmentions whose verification was lost with the previous run.
+  """
+  @spec verify_pending() :: :ok
+  def verify_pending do
+    pending = Repo.all(from(r in ReceivedWebmention, where: r.status == "pending"))
+
+    LastCrusader.TaskSupervisor
+    |> Task.Supervisor.async_stream_nolink(pending, &verify/1,
+      timeout: 60_000,
+      on_timeout: :kill_task
+    )
+    |> Stream.run()
+  end
+
   @max_redirects 3
   @redirect_statuses [301, 302, 303, 307, 308]
+
+  # Anything going wrong while checking the source must still settle the webmention, not leave it pending.
+  defp safely_links_to?(source, target) do
+    links_to?(source, target)
+  rescue
+    error ->
+      Logger.warning("Webmention check of #{source} failed: #{Exception.message(error)}")
+      false
+  end
 
   defp links_to?(source, target) do
     case fetch(source, @max_redirects) do
@@ -62,27 +88,25 @@ defmodule LastCrusader.Webmentions.Receiver do
     end
   end
 
-  # Redirects are followed by hand so that every hop goes through the internal address check.
+  # Redirects are followed here rather than by the fetcher, so that every hop goes through its address check.
   defp fetch(url, redirects_left) do
-    with true <- PublicAddress.resolves_publicly?(url),
-         {:ok, env} <- Tesla.get(Tesla.client([]), url) do
-      handle_response(env, url, redirects_left)
-    else
-      _ -> :error
+    case SourceFetcher.fetch(url) do
+      {:ok, response} -> handle_response(response, url, redirects_left)
+      {:error, _reason} -> :error
     end
   end
 
-  defp handle_response(%Tesla.Env{status: status} = env, url, redirects_left)
+  defp handle_response(%{status: status, headers: headers}, url, redirects_left)
        when status in @redirect_statuses and redirects_left > 0 do
-    case Tesla.get_header(env, "location") do
+    case List.keyfind(headers, "location", 0) do
+      {_, location} -> fetch(url |> URI.merge(location) |> to_string(), redirects_left - 1)
       nil -> :error
-      location -> fetch(url |> URI.merge(location) |> to_string(), redirects_left - 1)
     end
   end
 
-  defp handle_response(%Tesla.Env{status: status, body: body}, _url, _redirects_left)
+  defp handle_response(%{status: status, body: body}, _url, _redirects_left)
        when status in 200..299,
        do: {:ok, body}
 
-  defp handle_response(_env, _url, _redirects_left), do: :error
+  defp handle_response(_response, _url, _redirects_left), do: :error
 end

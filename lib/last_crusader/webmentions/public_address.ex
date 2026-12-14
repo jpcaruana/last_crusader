@@ -23,16 +23,24 @@ defmodule LastCrusader.Webmentions.PublicAddress do
     {{0xFC00, 0, 0, 0, 0, 0, 0, 0}, 7},
     {{0xFE80, 0, 0, 0, 0, 0, 0, 0}, 10},
     {{0xFF00, 0, 0, 0, 0, 0, 0, 0}, 8},
-    {{0x2001, 0xDB8, 0, 0, 0, 0, 0, 0}, 32}
+    {{0x2001, 0xDB8, 0, 0, 0, 0, 0, 0}, 32},
+    # Teredo tunnels to an obfuscated IPv4 address
+    {{0x2001, 0, 0, 0, 0, 0, 0, 0}, 32},
+    # discard prefix
+    {{0x0100, 0, 0, 0, 0, 0, 0, 0}, 64}
   ]
 
-  # IPv4-compatible (::/96), IPv4-mapped (::ffff:0:0/96) and NAT64 (64:ff9b::/96)
-  # addresses carry an IPv4 address in their last 32 bits.
-  @ipv4_embedding_ipv6 [
+  # IPv4-compatible (::/96), IPv4-mapped (::ffff:0:0/96), IPv4-translated (::ffff:0:0:0/96)
+  # and NAT64 (64:ff9b::/96) addresses carry an IPv4 address in their last 32 bits.
+  @ipv4_suffix_ipv6 [
     {{0, 0, 0, 0, 0, 0, 0, 0}, 96},
     {{0, 0, 0, 0, 0, 0xFFFF, 0, 0}, 96},
+    {{0, 0, 0, 0, 0xFFFF, 0, 0, 0}, 96},
     {{0x64, 0xFF9B, 0, 0, 0, 0, 0, 0}, 96}
   ]
+
+  # 6to4 addresses carry an IPv4 address in bits 16 to 47.
+  @six_to_four {{0x2002, 0, 0, 0, 0, 0, 0, 0}, 16}
 
   @doc "False when the URL's host is localhost or an internal IP literal. Hostnames are not resolved."
   @spec public_url?(String.t()) :: boolean()
@@ -40,28 +48,40 @@ defmodule LastCrusader.Webmentions.PublicAddress do
     host = host(url)
 
     cond do
-      host == "localhost" or String.ends_with?(host, ".localhost") -> false
+      localhost?(host) -> false
       ip = parse_ip(host) -> public_ip?(ip)
       true -> true
     end
   end
 
   @doc """
-  Like `public_url?/1`, but also resolves a hostname: true only when it resolves, and only to public addresses.
+  Resolves the host of a URL to the address to connect to, refusing localhost and internal addresses.
 
-  A host whose DNS changes between this check and the actual connection is not caught.
+  Every address the host resolves to must be public, or listed in the `:extra_allowed_ips` of the
+  `:webmention_fetch` config. Connect to the returned address, not to the host name: resolving it
+  again could give another answer (DNS rebinding).
   """
-  @spec resolves_publicly?(String.t()) :: boolean()
-  def resolves_publicly?(url) do
+  @spec resolve_public(String.t()) :: {:ok, :inet.ip_address()} | {:error, :forbidden_address}
+  def resolve_public(url) do
     host = host(url)
-    public_url?(url) and (parse_ip(host) != nil or resolves_to_public_addresses?(host))
+
+    addresses =
+      cond do
+        ip = parse_ip(host) -> [ip]
+        localhost?(host) -> []
+        true -> resolver().resolve(host)
+      end
+
+    if addresses != [] and Enum.all?(addresses, &allowed_ip?/1),
+      do: {:ok, hd(addresses)},
+      else: {:error, :forbidden_address}
   end
 
-  defp resolves_to_public_addresses?(host) do
-    case resolver().resolve(host) do
-      [] -> false
-      addresses -> Enum.all?(addresses, &public_ip?/1)
-    end
+  defp localhost?(host), do: host == "localhost" or String.ends_with?(host, ".localhost")
+
+  defp allowed_ip?(ip) do
+    config = Application.get_env(:last_crusader, :webmention_fetch, [])
+    public_ip?(ip) or ip in Keyword.get(config, :extra_allowed_ips, [])
   end
 
   defp resolver,
@@ -72,10 +92,13 @@ defmodule LastCrusader.Webmentions.PublicAddress do
   def public_ip?(ip = {_, _, _, _}),
     do: not Enum.any?(@internal_ipv4, &in_range?(ip, &1))
 
-  def public_ip?(ip = {_, _, _, _, _, _, high, low}) do
+  def public_ip?(ip = {_, high_6to4, low_6to4, _, _, _, high, low}) do
     cond do
-      Enum.any?(@ipv4_embedding_ipv6, &in_range?(ip, &1)) ->
-        public_ip?({high >>> 8, high &&& 0xFF, low >>> 8, low &&& 0xFF})
+      Enum.any?(@ipv4_suffix_ipv6, &in_range?(ip, &1)) ->
+        public_ip?(ipv4(high, low))
+
+      in_range?(ip, @six_to_four) ->
+        public_ip?(ipv4(high_6to4, low_6to4))
 
       Enum.any?(@internal_ipv6, &in_range?(ip, &1)) ->
         false
@@ -84,6 +107,8 @@ defmodule LastCrusader.Webmentions.PublicAddress do
         true
     end
   end
+
+  defp ipv4(high, low), do: {high >>> 8, high &&& 0xFF, low >>> 8, low &&& 0xFF}
 
   defp host(url) do
     url

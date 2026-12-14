@@ -21,7 +21,8 @@ defmodule LastCrusader.Application do
         {
           Task.Supervisor,
           name: LastCrusader.TaskSupervisor
-        }
+        },
+        {Task, &LastCrusader.Webmentions.Receiver.verify_pending/0}
       ]
       |> append_if(
         Application.get_env(:last_crusader, :env) != :test &&

@@ -50,12 +50,19 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
     URI.parse(target).host == URI.parse(Application.get_env(:last_crusader, :me)).host
   end
 
-  # Behind the reverse proxy, the client is the rightmost X-Forwarded-For entry, the one the proxy appended:
-  # entries to its left come from the client and can be forged.
+  @default_trusted_proxies [{127, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 0, 1}]
+
+  # Behind a trusted reverse proxy, the client is the rightmost X-Forwarded-For entry, the one the proxy
+  # appended: entries to its left come from the client and can be forged. From anyone else, the header is ignored.
   defp client_ip(conn) do
-    case get_req_header(conn, "x-forwarded-for") do
-      [] -> conn.remote_ip |> :inet.ntoa() |> to_string()
-      headers -> headers |> List.last() |> String.split(",") |> List.last() |> String.trim()
+    trusted = Application.get_env(:last_crusader, :trusted_proxies, @default_trusted_proxies)
+
+    case {conn.remote_ip in trusted, get_req_header(conn, "x-forwarded-for")} do
+      {true, [_ | _] = headers} ->
+        headers |> List.last() |> String.split(",") |> List.last() |> String.trim()
+
+      _ ->
+        conn.remote_ip |> :inet.ntoa() |> to_string()
     end
   end
 end
