@@ -58,6 +58,25 @@ defmodule LastCrusader.Micropub.MicropubTest do
                        }}
     end
 
+    test "the review title fits in one line whatever the author" do
+      LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
+      page = "https://some.url.fr/notes/2021/07/15/a-post/"
+
+      params = %{
+        "author" => "Line one\nLine two" <> String.duplicate("a", 300),
+        "original_page" => page,
+        "comment" => "Great content!"
+      }
+
+      assert {{:ok, :submitted_for_review}, _} = Micropub.comment(params, now())
+
+      assert_received {:request, :post, "https://api.github.com/repos/some_uer/some_repo/pulls",
+                       %{"title" => title}}
+
+      expected_author = String.slice("Line one Line two" <> String.duplicate("a", 300), 0, 79)
+      assert title == "Comment by #{expected_author}… on #{page}"
+    end
+
     test "success (link is not mandatory)" do
       LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
 

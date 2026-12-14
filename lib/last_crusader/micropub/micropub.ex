@@ -104,11 +104,25 @@ defmodule LastCrusader.Micropub do
           comment_filename,
           comment_filecontent,
           Review.branch_name("comment", comment_filename),
-          "Comment by #{comment_author} on #{original_page}"
+          comment_review_title(comment_author, original_page)
         )
 
       {submission, comment_filecontent}
     end
+  end
+
+  @max_author_length_in_title 80
+
+  # PR/MR titles are single-line and capped at 255 characters by GitHub and GitLab
+  defp comment_review_title(author, page) do
+    one_line_author = String.replace(author, ~r/\s+/, " ")
+
+    shortened_author =
+      if String.length(one_line_author) > @max_author_length_in_title,
+        do: String.slice(one_line_author, 0, @max_author_length_in_title - 1) <> "…",
+        else: one_line_author
+
+    "Comment by #{shortened_author} on #{page}"
   end
 
   defp all_not_nil?(l) do
