@@ -145,6 +145,10 @@ defmodule LastCrusader.Micropub.GitLab do
       {:ok, %Tesla.Env{status: 201}} ->
         :ok
 
+      {:error, reason} ->
+        Logger.error("GitLab: no answer while opening a review for #{inspect(branch)}")
+        {:ko, :unreachable, reason}
+
       error ->
         Logger.error("GitLab: Error while opening a merge request for #{inspect(branch)}:")
         {:ko, :gitlab_error, error}

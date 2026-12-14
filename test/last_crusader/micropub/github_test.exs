@@ -102,6 +102,12 @@ defmodule LastCrusader.Micropub.GitHubTest do
                        %{"head" => "review/branch", "base" => "master", "title" => "A title"}}
     end
 
+    test "tells when GitHub could not be reached" do
+      mock_recording(fn %{method: :post} -> {:error, :timeout} end)
+
+      assert open_review() == {:ko, :unreachable, :timeout}
+    end
+
     test "fails when the pull request cannot be opened" do
       mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 422, body: %{}}} end)
 

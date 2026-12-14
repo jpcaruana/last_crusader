@@ -145,6 +145,12 @@ defmodule LastCrusader.Micropub.GitLabTest do
                        }}
     end
 
+    test "tells when GitLab could not be reached" do
+      mock_recording(fn %{method: :post} -> {:error, :timeout} end)
+
+      assert open_review() == {:ko, :unreachable, :timeout}
+    end
+
     test "fails when the merge request cannot be opened" do
       mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 409, body: %{}}} end)
 
