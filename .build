@@ -3,12 +3,14 @@ LastCrusader.Auth.AuthHandler.html
 LastCrusader.Auth.MetadataHandler.html
 LastCrusader.Auth.TokenHandler.html
 LastCrusader.Cache.MemoryTokenStore.html
+LastCrusader.Micropub.ApiResponse.html
 LastCrusader.Micropub.Backend.html
 LastCrusader.Micropub.GitHub.html
 LastCrusader.Micropub.GitLab.html
 LastCrusader.Micropub.Hugo.html
 LastCrusader.Micropub.MicropubHandler.html
 LastCrusader.Micropub.PostTypeDiscovery.html
+LastCrusader.Micropub.Review.html
 LastCrusader.Micropub.html
 LastCrusader.Utils.Http.html
 LastCrusader.Utils.IdentifierValidator.html
@@ -25,8 +27,8 @@ dist/lato-latin-700-normal-2XVSBPG4.woff2
 dist/lato-latin-ext-400-normal-N27NCBWW.woff2
 dist/lato-latin-ext-700-normal-Q2L5DVMW.woff2
 dist/remixicon-ZWU5GQ4X.woff2
-dist/search_data-5F633EAE.js
-dist/sidebar_items-17181B33.js
+dist/search_data-F3840871.js
+dist/sidebar_items-C8395326.js
 index.html
 license.html
 readme.html

@@ -5,14 +5,14 @@
     <meta http-equiv="x-ua-compatible" content="ie=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="generator" content="ExDoc v0.40.5">
-    <meta name="project" content="Last Crusader v0.14.1">
+    <meta name="project" content="Last Crusader v0.15.0">
 
 
-    <title>LastCrusader.Micropub.Backend — Last Crusader v0.14.1</title>
+    <title>LastCrusader.Micropub.Backend — Last Crusader v0.15.0</title>
 
     <link rel="stylesheet" href="dist/html-elixir-RXHHCTJW.css" />
 
-    <script defer src="dist/sidebar_items-17181B33.js"></script>
+    <script defer src="dist/sidebar_items-C8395326.js"></script>
     <script defer src="docs_config.js"></script>
     <script defer src="dist/html-LBCGAQQV.js"></script>
 
@@ -37,7 +37,7 @@
 Last Crusader
         </a>
         <div class="sidebar-projectVersion" translate="no">
-          v0.14.1
+          v0.15.0
         </div>
       </div>
     </div>
@@ -94,7 +94,7 @@ Last Crusader
   <div class="heading-with-actions top-heading">
     <h1>
       <span translate="no">LastCrusader.<wbr />Micropub.<wbr />Backend</span> <small>behaviour</small>
-      <small class="app-vsn" translate="no">(Last Crusader v0.14.1)</small>
+      <small class="app-vsn" translate="no">(Last Crusader v0.15.0)</small>
 
     </h1>
 
@@ -114,7 +114,7 @@ Last Crusader
 
 
     <section id="moduledoc">
-<p>Behaviour for git backends used to persist Hugo post files.</p>
+<p>Behaviour for git backends used to persist Hugo post files.</p><p>Branches are created from, and reviews target, the backend's configured branch.</p>
     </section>
 
 </div>
@@ -133,6 +133,22 @@ Last Crusader
 
     <div class="summary-row">
       <div class="summary-signature">
+        <a href="#c:create_branch/1" data-no-tooltip="" translate="no">create_branch(branch)</a>
+
+      </div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#c:delete_branch/1" data-no-tooltip="" translate="no">delete_branch(branch)</a>
+
+      </div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
         <a href="#c:get_file/1" data-no-tooltip="" translate="no">get_file(filename)</a>
 
       </div>
@@ -144,6 +160,24 @@ Last Crusader
         <a href="#c:new_file/2" data-no-tooltip="" translate="no">new_file(filename, content)</a>
 
       </div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#c:new_file/3" data-no-tooltip="" translate="no">new_file(filename, content, branch)</a>
+
+      </div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#c:open_review/2" data-no-tooltip="" translate="no">open_review(branch, title)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>Opens a pull/merge request from <code class="inline">branch</code>.</p></div>
 
     </div>
 
@@ -169,6 +203,62 @@ Last Crusader
     </h2>
 
     <div class="callbacks-list">
+<section class="detail" id="c:create_branch/1">
+
+  <div class="detail-header">
+    <a href="#c:create_branch/1" class="detail-link" data-no-tooltip="" aria-label="Link to this callback">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">create_branch(branch)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L19" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@callback</span> create_branch(branch :: <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: :ok | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+
+  </section>
+</section>
+<section class="detail" id="c:delete_branch/1">
+
+  <div class="detail-header">
+    <a href="#c:delete_branch/1" class="detail-link" data-no-tooltip="" aria-label="Link to this callback">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">delete_branch(branch)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L29" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@callback</span> delete_branch(branch :: <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: :ok | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+
+  </section>
+</section>
 <section class="detail" id="c:get_file/1">
 
   <div class="detail-header">
@@ -179,7 +269,7 @@ Last Crusader
       <h1 class="signature" translate="no">get_file(filename)</h1>
 
 
-        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L11" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L16" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -207,7 +297,7 @@ Last Crusader
       <h1 class="signature" translate="no">new_file(filename, content)</h1>
 
 
-        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L5" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L7" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -226,6 +316,65 @@ Last Crusader
 
   </section>
 </section>
+<section class="detail" id="c:new_file/3">
+
+  <div class="detail-header">
+    <a href="#c:new_file/3" class="detail-link" data-no-tooltip="" aria-label="Link to this callback">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">new_file(filename, content, branch)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L10" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@callback</span> new_file(filename :: <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), content :: <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), branch :: <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) ::
+  {:ok, :content_created} | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+
+  </section>
+</section>
+<section class="detail" id="c:open_review/2">
+
+  <div class="detail-header">
+    <a href="#c:open_review/2" class="detail-link" data-no-tooltip="" aria-label="Link to this callback">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">open_review(branch, title)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L27" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@callback</span> open_review(branch :: <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), title :: <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) ::
+  :ok | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+<p>Opens a pull/merge request from <code class="inline">branch</code>.</p><p>Returns <code class="inline">{:ko, :unknown_outcome, reason}</code> when no answer or a server error came back:
+the request may have been opened anyway.</p>
+  </section>
+</section>
 <section class="detail" id="c:update_file/2">
 
   <div class="detail-header">
@@ -236,7 +385,7 @@ Last Crusader
       <h1 class="signature" translate="no">update_file(filename, content)</h1>
 
 
-        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L8" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/backend.ex#L13" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 

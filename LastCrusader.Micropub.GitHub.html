@@ -5,14 +5,14 @@
     <meta http-equiv="x-ua-compatible" content="ie=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="generator" content="ExDoc v0.40.5">
-    <meta name="project" content="Last Crusader v0.14.1">
+    <meta name="project" content="Last Crusader v0.15.0">
 
 
-    <title>LastCrusader.Micropub.GitHub — Last Crusader v0.14.1</title>
+    <title>LastCrusader.Micropub.GitHub — Last Crusader v0.15.0</title>
 
     <link rel="stylesheet" href="dist/html-elixir-RXHHCTJW.css" />
 
-    <script defer src="dist/sidebar_items-17181B33.js"></script>
+    <script defer src="dist/sidebar_items-C8395326.js"></script>
     <script defer src="docs_config.js"></script>
     <script defer src="dist/html-LBCGAQQV.js"></script>
 
@@ -37,7 +37,7 @@
 Last Crusader
         </a>
         <div class="sidebar-projectVersion" translate="no">
-          v0.14.1
+          v0.15.0
         </div>
       </div>
     </div>
@@ -94,7 +94,7 @@ Last Crusader
   <div class="heading-with-actions top-heading">
     <h1>
       <span translate="no">LastCrusader.<wbr />Micropub.<wbr />GitHub</span> 
-      <small class="app-vsn" translate="no">(Last Crusader v0.14.1)</small>
+      <small class="app-vsn" translate="no">(Last Crusader v0.15.0)</small>
 
     </h1>
 
@@ -133,6 +133,46 @@ Last Crusader
 
     <div class="summary-row">
       <div class="summary-signature">
+        <a href="#create_branch/1" data-no-tooltip="" translate="no">create_branch(branch)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>shortcut for <a href="#create_branch/5"><code class="inline">create_branch/5</code></a></p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#create_branch/5" data-no-tooltip="" translate="no">create_branch(auth, user, repo, branch, base_branch)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>Creates <code class="inline">branch</code> from the head of <code class="inline">base_branch</code></p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#delete_branch/1" data-no-tooltip="" translate="no">delete_branch(branch)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>shortcut for <a href="#delete_branch/4"><code class="inline">delete_branch/4</code></a></p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#delete_branch/4" data-no-tooltip="" translate="no">delete_branch(auth, user, repo, branch)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>Deletes <code class="inline">branch</code></p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
         <a href="#get_file/1" data-no-tooltip="" translate="no">get_file(filename)</a>
 
       </div>
@@ -163,11 +203,41 @@ Last Crusader
 
     <div class="summary-row">
       <div class="summary-signature">
+        <a href="#new_file/3" data-no-tooltip="" translate="no">new_file(filename, filecontent, branch)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>shortcut for <a href="#new_file/6"><code class="inline">new_file/6</code></a>, on the given branch</p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
         <a href="#new_file/6" data-no-tooltip="" translate="no">new_file(auth, user, repo, filename, filecontent, branch \\ &quot;master&quot;)</a>
 
       </div>
 
         <div class="summary-synopsis"><p>Creates a commit with the filecontent to GitHub</p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#open_review/2" data-no-tooltip="" translate="no">open_review(branch, title)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>shortcut for <a href="#open_review/6"><code class="inline">open_review/6</code></a></p></div>
+
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-signature">
+        <a href="#open_review/6" data-no-tooltip="" translate="no">open_review(auth, user, repo, branch, base_branch, title)</a>
+
+      </div>
+
+        <div class="summary-synopsis"><p>Opens a pull request from <code class="inline">branch</code> to <code class="inline">base_branch</code></p></div>
 
     </div>
 
@@ -205,17 +275,17 @@ Last Crusader
     </h2>
 
     <div class="functions-list">
-<section class="detail" id="get_file/1">
+<section class="detail" id="create_branch/1">
 
   <div class="detail-header">
-    <a href="#get_file/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+    <a href="#create_branch/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
       <i class="ri-link-m" aria-hidden="true"></i>
     </a>
     <div class="heading-with-actions">
-      <h1 class="signature" translate="no">get_file(filename)</h1>
+      <h1 class="signature" translate="no">create_branch(branch)</h1>
 
 
-        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L91" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L64" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -226,7 +296,121 @@ Last Crusader
 
       <div class="specs">
 
-          <pre translate="no"><span class="attribute">@spec</span> get_file(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+          <pre translate="no"><span class="attribute">@spec</span> create_branch(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: :ok | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+<p>shortcut for <a href="#create_branch/5"><code class="inline">create_branch/5</code></a></p><p>Uses <a href="https://elixir.hexdocs.pm/Application.html#get_env/2"><code class="inline">Application.get_env/2</code></a> for default parameters.</p>
+  </section>
+</section>
+<section class="detail" id="create_branch/5">
+
+  <div class="detail-header">
+    <a href="#create_branch/5" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">create_branch(auth, user, repo, branch, base_branch)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L79" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@spec</span> create_branch(<a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">map</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) ::
+  :ok | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+<p>Creates <code class="inline">branch</code> from the head of <code class="inline">base_branch</code></p>
+  </section>
+</section>
+<section class="detail" id="delete_branch/1">
+
+  <div class="detail-header">
+    <a href="#delete_branch/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">delete_branch(branch)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L132" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@spec</span> delete_branch(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: :ok | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+<p>shortcut for <a href="#delete_branch/4"><code class="inline">delete_branch/4</code></a></p><p>Uses <a href="https://elixir.hexdocs.pm/Application.html#get_env/2"><code class="inline">Application.get_env/2</code></a> for default parameters.</p>
+  </section>
+</section>
+<section class="detail" id="delete_branch/4">
+
+  <div class="detail-header">
+    <a href="#delete_branch/4" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">delete_branch(auth, user, repo, branch)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L145" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@spec</span> delete_branch(<a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">map</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) ::
+  :ok | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+<p>Deletes <code class="inline">branch</code></p>
+  </section>
+</section>
+<section class="detail" id="get_file/1">
+
+  <div class="detail-header">
+    <a href="#get_file/1" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">get_file(filename)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L192" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@spec</span> get_file(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
 
       </div>
 
@@ -245,7 +429,7 @@ Last Crusader
       <h1 class="signature" translate="no">get_file(auth, user, repo, filename, branch \\ &quot;master&quot;)</h1>
 
 
-        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L106" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L207" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -257,7 +441,7 @@ Last Crusader
       <div class="specs">
 
           <pre translate="no"><span class="attribute">@spec</span> get_file(<a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">map</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) ::
-  {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+  {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
 
       </div>
 
@@ -274,7 +458,7 @@ Last Crusader
       <h1 class="signature" translate="no">new_file(filename, filecontent)</h1>
 
 
-        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L15" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L16" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -285,11 +469,40 @@ Last Crusader
 
       <div class="specs">
 
-          <pre translate="no"><span class="attribute">@spec</span> new_file(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+          <pre translate="no"><span class="attribute">@spec</span> new_file(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
 
       </div>
 
 <p>shortcut for <a href="#new_file/6"><code class="inline">new_file/6</code></a></p><p>Uses <a href="https://elixir.hexdocs.pm/Application.html#get_env/2"><code class="inline">Application.get_env/2</code></a> for default parameters.</p>
+  </section>
+</section>
+<section class="detail" id="new_file/3">
+
+  <div class="detail-header">
+    <a href="#new_file/3" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">new_file(filename, filecontent, branch)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L25" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@spec</span> new_file(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) ::
+  {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+<p>shortcut for <a href="#new_file/6"><code class="inline">new_file/6</code></a>, on the given branch</p><p>Uses <a href="https://elixir.hexdocs.pm/Application.html#get_env/2"><code class="inline">Application.get_env/2</code></a> for default parameters.</p>
   </section>
 </section>
 <section class="detail" id="new_file/6">
@@ -304,7 +517,7 @@ Last Crusader
       <h1 class="signature" translate="no">new_file(auth, user, repo, filename, filecontent, branch \\ &quot;master&quot;)</h1>
 
 
-        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L31" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L41" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -316,11 +529,68 @@ Last Crusader
       <div class="specs">
 
           <pre translate="no"><span class="attribute">@spec</span> new_file(<a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">map</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) ::
-  {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+  {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
 
       </div>
 
 <p>Creates a commit with the filecontent to GitHub</p>
+  </section>
+</section>
+<section class="detail" id="open_review/2">
+
+  <div class="detail-header">
+    <a href="#open_review/2" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">open_review(branch, title)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L101" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@spec</span> open_review(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: :ok | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+<p>shortcut for <a href="#open_review/6"><code class="inline">open_review/6</code></a></p><p>Uses <a href="https://elixir.hexdocs.pm/Application.html#get_env/2"><code class="inline">Application.get_env/2</code></a> for default parameters.</p>
+  </section>
+</section>
+<section class="detail" id="open_review/6">
+
+  <div class="detail-header">
+    <a href="#open_review/6" class="detail-link" data-no-tooltip="" aria-label="Link to this function">
+      <i class="ri-link-m" aria-hidden="true"></i>
+    </a>
+    <div class="heading-with-actions">
+      <h1 class="signature" translate="no">open_review(auth, user, repo, branch, base_branch, title)</h1>
+
+
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L117" class="icon-action" rel="help nofollow" aria-label="View Source">
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
+        </a>
+
+    </div>
+  </div>
+
+  <section class="docstring">
+
+      <div class="specs">
+
+          <pre translate="no"><span class="attribute">@spec</span> open_review(<a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">map</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) ::
+  :ok | {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+
+      </div>
+
+<p>Opens a pull request from <code class="inline">branch</code> to <code class="inline">base_branch</code></p>
   </section>
 </section>
 <section class="detail" id="update_file/2">
@@ -333,7 +603,7 @@ Last Crusader
       <h1 class="signature" translate="no">update_file(filename, filecontent)</h1>
 
 
-        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L56" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L161" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -344,7 +614,7 @@ Last Crusader
 
       <div class="specs">
 
-          <pre translate="no"><span class="attribute">@spec</span> update_file(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+          <pre translate="no"><span class="attribute">@spec</span> update_file(<a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) :: {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
 
       </div>
 
@@ -363,7 +633,7 @@ Last Crusader
       <h1 class="signature" translate="no">update_file(auth, user, repo, filename, filecontent, branch \\ &quot;master&quot;)</h1>
 
 
-        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L72" class="icon-action" rel="help nofollow" aria-label="View Source">
+        <a href="https://github.com/jpcaruana/last_crusader/blob/main/lib/last_crusader/micropub/github.ex#L177" class="icon-action" rel="help nofollow" aria-label="View Source">
           <i class="ri-code-s-slash-line" aria-hidden="true"></i>
         </a>
 
@@ -375,7 +645,7 @@ Last Crusader
       <div class="specs">
 
           <pre translate="no"><span class="attribute">@spec</span> update_file(<a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">map</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>(), <a href="https://elixir.hexdocs.pm/String.html#t:t/0">String.t</a>()) ::
-  {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
+  {:ko, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">atom</a>(), <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()} | {:ok, <a href="https://elixir.hexdocs.pm/typespecs.html#basic-types">any</a>()}</pre>
 
       </div>
 

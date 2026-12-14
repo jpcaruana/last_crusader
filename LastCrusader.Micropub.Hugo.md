@@ -15,6 +15,16 @@
 @type url() :: String.t()
 ```
 
+# `comment_file`
+
+```elixir
+@spec comment_file(String.t(), String.t(), String.t() | nil, String.t()) :: String.t()
+```
+
+Content of a comment file (YAML), as read by the Hugo comments partial.
+
+`link` is optional.
+
 # `convert_date_to_hugo_format`
 
 ```elixir

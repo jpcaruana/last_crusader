@@ -2,12 +2,14 @@ LastCrusader.Auth.AuthHandler.md
 LastCrusader.Auth.MetadataHandler.md
 LastCrusader.Auth.TokenHandler.md
 LastCrusader.Cache.MemoryTokenStore.md
+LastCrusader.Micropub.ApiResponse.md
 LastCrusader.Micropub.Backend.md
 LastCrusader.Micropub.GitHub.md
 LastCrusader.Micropub.GitLab.md
 LastCrusader.Micropub.Hugo.md
 LastCrusader.Micropub.MicropubHandler.md
 LastCrusader.Micropub.PostTypeDiscovery.md
+LastCrusader.Micropub.Review.md
 LastCrusader.Micropub.md
 LastCrusader.Utils.Http.md
 LastCrusader.Utils.IdentifierValidator.md
