@@ -31,6 +31,8 @@ defmodule LastCrusader.Micropub.Review do
       filename
       |> Path.rootname()
       |> String.replace(~r/[^A-Za-z0-9\/_-]/, "-")
+      |> String.replace(~r/\/+/, "/")
+      |> String.trim("/")
 
     suffix = :crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower)
 
