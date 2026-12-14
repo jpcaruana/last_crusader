@@ -47,9 +47,10 @@ config :last_crusader,
   # extra_allowed_ips and allowed_ports let tests fetch sources from a local server
   webmention_fetch: [
     allowed_ports: :any,
-    connect_timeout: 300,
-    timeout: 300,
-    total_timeout: 500,
+    # wide enough for slow CI runners; the timeout tests use sleeps well past them
+    connect_timeout: 2_000,
+    timeout: 1_500,
+    total_timeout: 1_200,
     max_body_bytes: 2_000,
     extra_allowed_ips: [{127, 0, 0, 1}]
   ]

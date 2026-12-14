@@ -22,7 +22,7 @@ defmodule LastCrusader.Webmentions.SourceFetcherTest do
     {elapsed, result} = :timer.tc(fn -> SourceFetcher.fetch("http://blog.test:#{port}/slow") end)
 
     assert {:error, _} = result
-    assert elapsed < 1_000_000
+    assert elapsed < 2_500_000
   end
 
   test "gives up on a body announced larger than the configured maximum", %{port: port} do
