@@ -8,16 +8,7 @@ defmodule LastCrusader.Micropub.GitLab do
 
   @impl LastCrusader.Micropub.Backend
   @spec new_file(String.t(), String.t()) :: {:ko, atom(), any()} | {:ok, :content_created}
-  def new_file(filename, filecontent) do
-    new_file(
-      Application.get_env(:last_crusader, :gitlab_host, "https://gitlab.com"),
-      Application.get_env(:last_crusader, :gitlab_token),
-      Application.get_env(:last_crusader, :gitlab_project_id),
-      filename,
-      filecontent,
-      Application.get_env(:last_crusader, :gitlab_branch, "main")
-    )
-  end
+  def new_file(filename, filecontent), do: new_file(filename, filecontent, base_branch())
 
   @impl LastCrusader.Micropub.Backend
   @doc """
@@ -80,7 +71,7 @@ defmodule LastCrusader.Micropub.GitLab do
       Application.get_env(:last_crusader, :gitlab_token),
       Application.get_env(:last_crusader, :gitlab_project_id),
       branch,
-      Application.get_env(:last_crusader, :gitlab_branch, "main")
+      base_branch()
     )
   end
 
@@ -119,7 +110,7 @@ defmodule LastCrusader.Micropub.GitLab do
       Application.get_env(:last_crusader, :gitlab_token),
       Application.get_env(:last_crusader, :gitlab_project_id),
       branch,
-      Application.get_env(:last_crusader, :gitlab_branch, "main"),
+      base_branch(),
       title
     )
   end
@@ -147,11 +138,11 @@ defmodule LastCrusader.Micropub.GitLab do
 
       {:ok, %Tesla.Env{status: status} = response} when status >= 500 ->
         Logger.error("GitLab: server error while opening a review for #{inspect(branch)}")
-        {:ko, :unreachable, response}
+        {:ko, :unknown_outcome, response}
 
       {:error, reason} ->
         Logger.error("GitLab: no answer while opening a review for #{inspect(branch)}")
-        {:ko, :unreachable, reason}
+        {:ko, :unknown_outcome, reason}
 
       error ->
         Logger.error("GitLab: Error while opening a merge request for #{inspect(branch)}:")
@@ -205,7 +196,7 @@ defmodule LastCrusader.Micropub.GitLab do
       Application.get_env(:last_crusader, :gitlab_project_id),
       filename,
       filecontent,
-      Application.get_env(:last_crusader, :gitlab_branch, "main")
+      base_branch()
     )
   end
 
@@ -246,7 +237,7 @@ defmodule LastCrusader.Micropub.GitLab do
       Application.get_env(:last_crusader, :gitlab_token),
       Application.get_env(:last_crusader, :gitlab_project_id),
       filename,
-      Application.get_env(:last_crusader, :gitlab_branch, "main")
+      base_branch()
     )
   end
 
@@ -273,6 +264,8 @@ defmodule LastCrusader.Micropub.GitLab do
         {:ko, :gitlab_error, error}
     end
   end
+
+  defp base_branch, do: Application.get_env(:last_crusader, :gitlab_branch, "main")
 
   defp build_client(host, token) do
     {:ok, version} = :application.get_key(:last_crusader, :vsn)

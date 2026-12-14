@@ -1,6 +1,7 @@
 defmodule LastCrusader.Micropub.GitLabTest do
   use ExUnit.Case, async: true
   import Tesla.Mock
+  import LastCrusader.Micropub.MockRecording
   alias LastCrusader.Micropub.GitLab
 
   @project_url "https://gitlab.com/api/v4/projects/namespace%2Frepo"
@@ -148,13 +149,13 @@ defmodule LastCrusader.Micropub.GitLabTest do
     test "tells when GitLab answered with a server error" do
       mock_recording(fn %{method: :post} -> {:ok, %Tesla.Env{status: 502, body: ""}} end)
 
-      assert {:ko, :unreachable, %Tesla.Env{status: 502}} = open_review()
+      assert {:ko, :unknown_outcome, %Tesla.Env{status: 502}} = open_review()
     end
 
     test "tells when GitLab could not be reached" do
       mock_recording(fn %{method: :post} -> {:error, :timeout} end)
 
-      assert open_review() == {:ko, :unreachable, :timeout}
+      assert open_review() == {:ko, :unknown_outcome, :timeout}
     end
 
     test "fails when the merge request cannot be opened" do
@@ -191,14 +192,4 @@ defmodule LastCrusader.Micropub.GitLabTest do
     do: GitLab.open_review(@host, @token, @project, "review/branch", "main", "A title")
 
   defp delete_branch, do: GitLab.delete_branch(@host, @token, @project, "review/branch")
-
-  defp mock_recording(respond) do
-    test_process = self()
-
-    mock(fn env ->
-      body = if env.body in [nil, ""], do: nil, else: Jason.decode!(env.body)
-      send(test_process, {:request, env.method, env.url, body})
-      respond.(env)
-    end)
-  end
 end

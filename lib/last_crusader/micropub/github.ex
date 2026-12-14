@@ -13,16 +13,7 @@ defmodule LastCrusader.Micropub.GitHub do
   Uses `Application.get_env/2` for default parameters.
   """
   @spec new_file(String.t(), String.t()) :: {:ko, atom()} | {:ok, any()}
-  def new_file(filename, filecontent) do
-    new_file(
-      Application.get_env(:last_crusader, :github_auth),
-      Application.get_env(:last_crusader, :github_user),
-      Application.get_env(:last_crusader, :github_repo),
-      filename,
-      filecontent,
-      Application.get_env(:last_crusader, :github_branch, "master")
-    )
-  end
+  def new_file(filename, filecontent), do: new_file(filename, filecontent, base_branch())
 
   @impl LastCrusader.Micropub.Backend
   @doc """
@@ -79,7 +70,7 @@ defmodule LastCrusader.Micropub.GitHub do
       Application.get_env(:last_crusader, :github_user),
       Application.get_env(:last_crusader, :github_repo),
       branch,
-      Application.get_env(:last_crusader, :github_branch, "master")
+      base_branch()
     )
   end
 
@@ -118,7 +109,7 @@ defmodule LastCrusader.Micropub.GitHub do
       Application.get_env(:last_crusader, :github_user),
       Application.get_env(:last_crusader, :github_repo),
       branch,
-      Application.get_env(:last_crusader, :github_branch, "master"),
+      base_branch(),
       title
     )
   end
@@ -137,11 +128,11 @@ defmodule LastCrusader.Micropub.GitHub do
 
       {:ok, %Tesla.Env{status: status} = response} when status >= 500 ->
         Logger.error("Github: server error while opening a review for #{inspect(branch)}")
-        {:ko, :unreachable, response}
+        {:ko, :unknown_outcome, response}
 
       {:error, reason} ->
         Logger.error("Github: no answer while opening a review for #{inspect(branch)}")
-        {:ko, :unreachable, reason}
+        {:ko, :unknown_outcome, reason}
 
       error ->
         Logger.error("Github: Error while opening a pull request for #{inspect(branch)}:")
@@ -194,7 +185,7 @@ defmodule LastCrusader.Micropub.GitHub do
       Application.get_env(:last_crusader, :github_repo),
       filename,
       filecontent,
-      Application.get_env(:last_crusader, :github_branch, "master")
+      base_branch()
     )
   end
 
@@ -229,7 +220,7 @@ defmodule LastCrusader.Micropub.GitHub do
       Application.get_env(:last_crusader, :github_user),
       Application.get_env(:last_crusader, :github_repo),
       filename,
-      Application.get_env(:last_crusader, :github_branch, "master")
+      base_branch()
     )
   end
 
@@ -289,6 +280,8 @@ defmodule LastCrusader.Micropub.GitHub do
       error -> error
     end
   end
+
+  defp base_branch, do: Application.get_env(:last_crusader, :github_branch, "master")
 
   defp build_client(auth) do
     {:ok, version} = :application.get_key(:last_crusader, :vsn)
