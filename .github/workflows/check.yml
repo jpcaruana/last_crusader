@@ -65,8 +65,12 @@ jobs:
             elixir-build-${{ runner.os }}-${{ matrix.otp }}-${{ matrix.elixir }}-${{ hashFiles('mix.lock') }}-
             elixir-build-${{ runner.os }}-${{ matrix.otp }}-${{ matrix.elixir }}-
 
+      # The _build cache may be restored from an older mix.lock: compile the
+      # test env deps too, or ex_unit refuses to start on stale versions.
       - name: Compile Elixir deps
-        run: mix deps.compile
+        run: |
+          mix deps.compile
+          MIX_ENV=test mix deps.compile
 
       - name: Run check
         run: mix check
