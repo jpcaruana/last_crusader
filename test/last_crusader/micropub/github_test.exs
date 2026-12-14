@@ -4,6 +4,8 @@ defmodule LastCrusader.Micropub.GitHubTest do
   alias LastCrusader.Micropub.GitHub
   alias Jason, as: Json
 
+  @repo_url "https://api.github.com/repos/github_user/github_repo"
+
   describe "GitHub.new_file/6" do
     test "file creation success" do
       doc = %Tesla.Env{
@@ -59,102 +61,83 @@ defmodule LastCrusader.Micropub.GitHubTest do
   end
 
   describe "GitHub.new_file_via_pr/6" do
-    test "PR creation success" do
-      # Mock responses for: GET branch SHA, POST create branch, PUT commit file, POST create PR
-      branch_sha_doc = %Tesla.Env{
-        status: 200,
-        body: %{"object" => %{"sha" => "abc123sha"}}
-      }
+    test "creates a branch from the base branch, commits the file on it and opens a PR" do
+      mock_pr_flow()
 
-      create_branch_doc = %Tesla.Env{
-        status: 201,
-        body: %{"ref" => "refs/heads/comment/1234567890"}
-      }
+      assert new_file_via_pr() == {:ok, :pr_created}
 
-      commit_doc = %Tesla.Env{
-        status: 201,
-        body: ok_create_body()
-      }
+      assert_received {:request, :get, @repo_url <> "/git/refs/heads/master", _}
+      assert_received {:request, :post, @repo_url <> "/git/refs", create_branch_body}
+      assert %{"ref" => "refs/heads/" <> branch, "sha" => "abc123sha"} = create_branch_body
 
-      pr_doc = %Tesla.Env{
-        status: 201,
-        body: %{"id" => 1, "html_url" => "https://github.com/user/repo/pull/1"}
-      }
+      assert_received {:request, :put, @repo_url <> "/contents/test.txt", commit_body}
+      assert commit_body["branch"] == branch
+      assert Base.decode64!(commit_body["content"]) == "this is a text file"
 
-      mock(fn
-        %{method: :get} -> {:ok, branch_sha_doc}
-        %{method: :post} -> {:ok, create_branch_doc}
-        %{method: :put} -> {:ok, commit_doc}
+      assert_received {:request, :post, @repo_url <> "/pulls", pr_body}
+      assert %{"head" => ^branch, "base" => "master"} = pr_body
+    end
+
+    for {failing_step, skipped_steps} <- [
+          get_base_sha: [:create_branch, :commit, :open_pr],
+          create_branch: [:commit, :open_pr],
+          commit: [:open_pr],
+          open_pr: []
+        ] do
+      test "fails when #{failing_step} fails" do
+        mock_pr_flow(unquote(failing_step))
+
+        assert {:ko, :github_error, _} = new_file_via_pr()
+
+        for step <- unquote(skipped_steps) do
+          refute_received {:step, ^step}
+        end
+      end
+    end
+
+    defp new_file_via_pr do
+      GitHub.new_file_via_pr(
+        %{access_token: "secret"},
+        "github_user",
+        "github_repo",
+        "test.txt",
+        "this is a text file",
+        "master"
+      )
+    end
+
+    defp mock_pr_flow(failing_step \\ nil) do
+      test_process = self()
+
+      mock(fn env ->
+        step = pr_flow_step(env)
+        body = if is_binary(env.body), do: Jason.decode!(env.body), else: env.body
+        send(test_process, {:request, env.method, env.url, body})
+        send(test_process, {:step, step})
+
+        if step == failing_step do
+          {:ok, %Tesla.Env{status: 422, body: %{"message" => "#{step} failed"}}}
+        else
+          {:ok, pr_flow_response(step)}
+        end
       end)
-
-      assert GitHub.new_file_via_pr(
-               %{access_token: "secret"},
-               "github_user",
-               "github_repo",
-               "test.txt",
-               "this is a text file",
-               "master"
-             ) == {:ok, :pr_created}
     end
 
-    test "PR creation fails when getting branch SHA fails" do
-      error_doc = %Tesla.Env{
-        status: 404,
-        body: %{"error" => "not found"}
-      }
+    defp pr_flow_step(%{method: :get, url: @repo_url <> "/git/refs/heads/" <> _}),
+      do: :get_base_sha
 
-      mock(fn %{method: :get} -> {:ok, error_doc} end)
+    defp pr_flow_step(%{method: :post, url: @repo_url <> "/git/refs"}), do: :create_branch
+    defp pr_flow_step(%{method: :put, url: @repo_url <> "/contents/" <> _}), do: :commit
+    defp pr_flow_step(%{method: :post, url: @repo_url <> "/pulls"}), do: :open_pr
 
-      {:ko, :github_error, _} =
-        GitHub.new_file_via_pr(
-          %{access_token: "secret"},
-          "github_user",
-          "github_repo",
-          "test.txt",
-          "this is a text file",
-          "master"
-        )
-    end
+    defp pr_flow_response(:get_base_sha),
+      do: %Tesla.Env{status: 200, body: %{"object" => %{"sha" => "abc123sha"}}}
 
-    test "PR creation fails when creating branch fails" do
-      branch_sha_doc = %Tesla.Env{
-        status: 200,
-        body: %{"object" => %{"sha" => "abc123sha"}}
-      }
+    defp pr_flow_response(:create_branch), do: %Tesla.Env{status: 201, body: %{}}
+    defp pr_flow_response(:commit), do: %Tesla.Env{status: 201, body: ok_create_body()}
 
-      error_doc = %Tesla.Env{
-        status: 422,
-        body: %{"error" => "branch already exists"}
-      }
-
-      {:ok, counter} = Agent.start_link(fn -> 0 end)
-
-      mock(fn
-        %{method: :get} ->
-          {:ok, branch_sha_doc}
-
-        %{method: :post} ->
-          count = Agent.get_and_update(counter, fn c -> {c, c + 1} end)
-
-          case count do
-            0 -> {:ok, error_doc}
-            _ -> {:ok, error_doc}
-          end
-
-        %{method: :put} ->
-          {:ok, error_doc}
-      end)
-
-      {:ko, :github_error, _} =
-        GitHub.new_file_via_pr(
-          %{access_token: "secret"},
-          "github_user",
-          "github_repo",
-          "test.txt",
-          "this is a text file",
-          "master"
-        )
-    end
+    defp pr_flow_response(:open_pr),
+      do: %Tesla.Env{status: 201, body: %{"html_url" => "https://github.com/u/r/pull/1"}}
   end
 
   describe "GitHub.update_file/6" do
