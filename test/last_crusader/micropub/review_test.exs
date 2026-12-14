@@ -95,5 +95,10 @@ defmodule LastCrusader.Micropub.ReviewTest do
       assert "comment/content/a-b-c-d--e-" <> _ =
                Review.branch_name("comment", "content/a b~c:d..e.yml")
     end
+
+    test "has no empty path segment" do
+      assert "comment/content/notes/a-post/comments/1-" <> _ =
+               Review.branch_name("comment", "/content//notes/a-post//comments/1.yml")
+    end
   end
 end
