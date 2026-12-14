@@ -56,6 +56,26 @@ defmodule LastCrusader.Webmentions.ReceiverTest do
       assert verify_source("http://blog.test:#{port}/nolink") == "invalid"
     end
 
+    test "ignores the fragment of the source's link", %{port: port} do
+      assert verify_source("http://blog.test:#{port}/fragment") == "valid"
+    end
+
+    test "ignores the case of the host in the source's link", %{port: port} do
+      assert verify_source("http://blog.test:#{port}/uppercase-host") == "valid"
+    end
+
+    test "resolves a relative link against the source's final URL", %{port: port} do
+      {:ok, webmention} =
+        Receiver.accept(
+          "http://blog.test:#{port}/moved-to-sub",
+          "http://blog.test:#{port}/sub/note/1"
+        )
+
+      Receiver.verify(webmention)
+
+      assert Repo.get!(ReceivedWebmention, webmention.id).status == "valid"
+    end
+
     test "does not follow a redirect to an internal address", %{port: port} do
       assert verify_source("http://blog.test:#{port}/redirect-internal") == "invalid"
     end

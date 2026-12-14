@@ -22,6 +22,8 @@ defmodule LastCrusader.Webmentions.PublicAddress do
   @internal_ipv6 [
     {{0xFC00, 0, 0, 0, 0, 0, 0, 0}, 7},
     {{0xFE80, 0, 0, 0, 0, 0, 0, 0}, 10},
+    # deprecated site-local
+    {{0xFEC0, 0, 0, 0, 0, 0, 0, 0}, 10},
     {{0xFF00, 0, 0, 0, 0, 0, 0, 0}, 8},
     {{0x2001, 0xDB8, 0, 0, 0, 0, 0, 0}, 32},
     # Teredo tunnels to an obfuscated IPv4 address
@@ -31,12 +33,13 @@ defmodule LastCrusader.Webmentions.PublicAddress do
   ]
 
   # IPv4-compatible (::/96), IPv4-mapped (::ffff:0:0/96), IPv4-translated (::ffff:0:0:0/96)
-  # and NAT64 (64:ff9b::/96) addresses carry an IPv4 address in their last 32 bits.
+  # and NAT64 (64:ff9b::/96, local-use 64:ff9b:1::/48) addresses carry an IPv4 address in their last 32 bits.
   @ipv4_suffix_ipv6 [
     {{0, 0, 0, 0, 0, 0, 0, 0}, 96},
     {{0, 0, 0, 0, 0, 0xFFFF, 0, 0}, 96},
     {{0, 0, 0, 0, 0xFFFF, 0, 0, 0}, 96},
-    {{0x64, 0xFF9B, 0, 0, 0, 0, 0, 0}, 96}
+    {{0x64, 0xFF9B, 0, 0, 0, 0, 0, 0}, 96},
+    {{0x64, 0xFF9B, 1, 0, 0, 0, 0, 0}, 48}
   ]
 
   # 6to4 addresses carry an IPv4 address in bits 16 to 47.

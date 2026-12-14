@@ -27,6 +27,15 @@ defmodule LastCrusader.Test.SourceServer do
   defp respond(conn, "/host"), do: send_resp(conn, 200, conn |> get_req_header("host") |> hd())
   defp respond(conn, "/moved"), do: redirect(conn, 301, "/links")
 
+  defp respond(conn, "/fragment"),
+    do: send_resp(conn, 200, ~s(<a href="#{@target}#comments">link</a>))
+
+  defp respond(conn, "/uppercase-host"),
+    do: send_resp(conn, 200, ~s(<a href="https://SOME.URL.fr/note/1">link</a>))
+
+  defp respond(conn, "/moved-to-sub"), do: redirect(conn, 301, "/sub/relative")
+  defp respond(conn, "/sub/relative"), do: send_resp(conn, 200, ~s(<a href="note/1">link</a>))
+
   defp respond(conn, "/redirect-internal"),
     do: redirect(conn, 302, "http://169.254.169.254/latest/meta-data/")
 

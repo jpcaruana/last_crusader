@@ -8,7 +8,7 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
   @doc "Handles POST /webmention: validates source/target, stores a pending record, triggers async verification."
   @spec receive_webmention(Plug.Conn.t()) :: Plug.Conn.t()
   def receive_webmention(conn) do
-    if RateLimiter.allow?(client_ip(conn)) do
+    if RateLimiter.allow?(rate_limit_key(client_ip(conn))) do
       handle_webmention(conn)
     else
       send_resp(conn, 429, "Too Many Requests")
@@ -37,7 +37,7 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
       on_this_site?(target) and PublicAddress.public_url?(source)
   end
 
-  defp valid_url?(nil), do: false
+  defp valid_url?(url) when not is_binary(url), do: false
 
   defp valid_url?(url) do
     case URI.parse(url) do
@@ -46,9 +46,9 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
     end
   end
 
-  defp on_this_site?(target) do
-    URI.parse(target).host == URI.parse(Application.get_env(:last_crusader, :me)).host
-  end
+  defp on_this_site?(target), do: host(target) == host(Application.get_env(:last_crusader, :me))
+
+  defp host(url), do: url |> URI.parse() |> Map.get(:host) |> to_string() |> String.downcase()
 
   @default_trusted_proxies [{127, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 0, 1}]
 
@@ -59,10 +59,19 @@ defmodule LastCrusader.Webmentions.ReceiverHandler do
 
     case {conn.remote_ip in trusted, get_req_header(conn, "x-forwarded-for")} do
       {true, [_ | _] = headers} ->
-        headers |> List.last() |> String.split(",") |> List.last() |> String.trim()
+        address = headers |> List.last() |> String.split(",") |> List.last() |> String.trim()
+
+        case :inet.parse_strict_address(to_charlist(address)) do
+          {:ok, ip} -> ip
+          {:error, _} -> address
+        end
 
       _ ->
-        conn.remote_ip |> :inet.ntoa() |> to_string()
+        conn.remote_ip
     end
   end
+
+  # A single IPv6 client usually holds a whole /64.
+  defp rate_limit_key({a, b, c, d, _, _, _, _}), do: {a, b, c, d, 0, 0, 0, 0}
+  defp rate_limit_key(client), do: client
 end

@@ -71,13 +71,13 @@ defmodule LastCrusader.Webmentions.Receiver do
 
   defp links_to?(source, target) do
     case fetch(source, @max_redirects) do
-      {:ok, body} ->
+      {:ok, body, final_url} ->
         case Floki.parse_document(body) do
           {:ok, document} ->
             document
             |> Floki.find("a[href], link[href]")
             |> Floki.attribute("href")
-            |> Enum.member?(target)
+            |> Enum.any?(&(absolute_link(&1, final_url) == normalize(target)))
 
           _ ->
             false
@@ -104,9 +104,23 @@ defmodule LastCrusader.Webmentions.Receiver do
     end
   end
 
-  defp handle_response(%{status: status, body: body}, _url, _redirects_left)
+  defp handle_response(%{status: status, body: body}, url, _redirects_left)
        when status in 200..299,
-       do: {:ok, body}
+       do: {:ok, body, url}
 
   defp handle_response(_response, _url, _redirects_left), do: :error
+
+  # Links are compared without fragment and with a lowercase host, after resolving relative ones
+  # against the URL the page was actually served from.
+  defp absolute_link(href, page_url) do
+    case URI.new(href) do
+      {:ok, link} -> page_url |> URI.merge(link) |> to_string() |> normalize()
+      {:error, _} -> nil
+    end
+  end
+
+  defp normalize(url) do
+    uri = URI.parse(url)
+    to_string(%{uri | host: uri.host && String.downcase(uri.host), fragment: nil})
+  end
 end

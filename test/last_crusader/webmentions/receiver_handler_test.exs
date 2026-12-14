@@ -38,6 +38,13 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
       assert conn.status == 400
     end
 
+    test "a source that is not a string returns 400" do
+      conn =
+        post_webmention("source[]=https://example.com/post&target=https://some.url.fr/note/1")
+
+      assert conn.status == 400
+    end
+
     test "source equal to target returns 400" do
       conn =
         post_webmention("source=https://some.url.fr/note/1&target=https://some.url.fr/note/1")
@@ -63,6 +70,12 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
 
         assert conn.status == 400
       end
+    end
+
+    test "a target host differing from the site's only by case returns 202" do
+      conn = post_webmention("source=https://example.com/post&target=https://Some.URL.fr/note/1")
+
+      assert conn.status == 202
     end
 
     test "valid source and target returns 202" do
@@ -130,6 +143,13 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
       for n <- 1..10, do: post.(n)
 
       assert post.(11).status == 429
+    end
+
+    test "IPv6 clients of the same /64 share one budget" do
+      for n <- 1..10, do: post_from("2001:db8:1:2::#{n}")
+
+      assert post_from("2001:db8:1:2:ffff::1").status == 429
+      assert post_from("2001:db8:1:3::1").status == 400
     end
   end
 end
