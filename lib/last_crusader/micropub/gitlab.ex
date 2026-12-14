@@ -4,7 +4,7 @@ defmodule LastCrusader.Micropub.GitLab do
   """
   @behaviour LastCrusader.Micropub.Backend
 
-  require Logger
+  alias LastCrusader.Micropub.ApiResponse
 
   @impl LastCrusader.Micropub.Backend
   @spec new_file(String.t(), String.t()) :: {:ko, atom(), any()} | {:ok, :content_created}
@@ -44,17 +44,11 @@ defmodule LastCrusader.Micropub.GitLab do
 
     encoded_path = URI.encode(filename, &URI.char_unreserved?/1)
 
-    case Tesla.post(
-           build_client(host, token),
-           "/api/v4/projects/#{project_id}/repository/files/#{encoded_path}",
-           body
-         ) do
-      {:ok, %Tesla.Env{status: status}} when status in [200, 201] ->
-        {:ok, :content_created}
-
-      error ->
-        Logger.error("GitLab: Error while creating file #{inspect(filename)}:")
-        {:ko, :gitlab_error, error}
+    with {:ok, _} <-
+           build_client(host, token)
+           |> Tesla.post("/api/v4/projects/#{project_id}/repository/files/#{encoded_path}", body)
+           |> ApiResponse.expect([200, 201], "creating file #{inspect(filename)}") do
+      {:ok, :content_created}
     end
   end
 
@@ -83,17 +77,11 @@ defmodule LastCrusader.Micropub.GitLab do
   def create_branch(host, token, project_id, branch, base_branch) do
     body = %{"branch" => branch, "ref" => base_branch}
 
-    case Tesla.post(
-           build_client(host, token),
-           "/api/v4/projects/#{project_id}/repository/branches",
-           body
-         ) do
-      {:ok, %Tesla.Env{status: 201}} ->
-        :ok
-
-      error ->
-        Logger.error("GitLab: Error while creating branch #{inspect(branch)}:")
-        {:ko, :gitlab_error, error}
+    with {:ok, _} <-
+           build_client(host, token)
+           |> Tesla.post("/api/v4/projects/#{project_id}/repository/branches", body)
+           |> ApiResponse.expect([201], "creating branch #{inspect(branch)}") do
+      :ok
     end
   end
 
@@ -128,26 +116,9 @@ defmodule LastCrusader.Micropub.GitLab do
       "remove_source_branch" => true
     }
 
-    case Tesla.post(
-           build_client(host, token),
-           "/api/v4/projects/#{project_id}/merge_requests",
-           body
-         ) do
-      {:ok, %Tesla.Env{status: 201}} ->
-        :ok
-
-      {:ok, %Tesla.Env{status: status} = response} when status >= 500 ->
-        Logger.error("GitLab: server error while opening a review for #{inspect(branch)}")
-        {:ko, :unknown_outcome, response}
-
-      {:error, reason} ->
-        Logger.error("GitLab: no answer while opening a review for #{inspect(branch)}")
-        {:ko, :unknown_outcome, reason}
-
-      error ->
-        Logger.error("GitLab: Error while opening a merge request for #{inspect(branch)}:")
-        {:ko, :gitlab_error, error}
-    end
+    build_client(host, token)
+    |> Tesla.post("/api/v4/projects/#{project_id}/merge_requests", body)
+    |> ApiResponse.expect_review_opened("opening a review for #{inspect(branch)}")
   end
 
   @impl LastCrusader.Micropub.Backend
@@ -174,16 +145,11 @@ defmodule LastCrusader.Micropub.GitLab do
   def delete_branch(host, token, project_id, branch) do
     encoded_branch = URI.encode_www_form(branch)
 
-    case Tesla.delete(
-           build_client(host, token),
-           "/api/v4/projects/#{project_id}/repository/branches/#{encoded_branch}"
-         ) do
-      {:ok, %Tesla.Env{status: 204}} ->
-        :ok
-
-      error ->
-        Logger.error("GitLab: Error while deleting branch #{inspect(branch)}:")
-        {:ko, :gitlab_error, error}
+    with {:ok, _} <-
+           build_client(host, token)
+           |> Tesla.delete("/api/v4/projects/#{project_id}/repository/branches/#{encoded_branch}")
+           |> ApiResponse.expect([204], "deleting branch #{inspect(branch)}") do
+      :ok
     end
   end
 
@@ -215,17 +181,11 @@ defmodule LastCrusader.Micropub.GitLab do
 
     encoded_path = URI.encode(filename, &URI.char_unreserved?/1)
 
-    case Tesla.put(
-           build_client(host, token),
-           "/api/v4/projects/#{project_id}/repository/files/#{encoded_path}",
-           body
-         ) do
-      {:ok, %Tesla.Env{status: 200}} ->
-        {:ok, :content_updated}
-
-      error ->
-        Logger.error("GitLab: Error while updating file #{inspect(filename)}:")
-        {:ko, :gitlab_error, error}
+    with {:ok, _} <-
+           build_client(host, token)
+           |> Tesla.put("/api/v4/projects/#{project_id}/repository/files/#{encoded_path}", body)
+           |> ApiResponse.expect([200], "updating file #{inspect(filename)}") do
+      {:ok, :content_updated}
     end
   end
 
@@ -249,19 +209,15 @@ defmodule LastCrusader.Micropub.GitLab do
   def get_file(host, token, project_id, filename, branch) do
     encoded_path = URI.encode(filename, &URI.char_unreserved?/1)
 
-    case Tesla.get(
-           build_client(host, token),
-           "/api/v4/projects/#{project_id}/repository/files/#{encoded_path}",
-           query: [ref: branch]
-         ) do
-      {:ok, %Tesla.Env{status: 200, body: body}} ->
-        body["content"]
-        |> String.replace("\n", "")
-        |> Base.decode64()
-
-      error ->
-        Logger.error("GitLab: Error while getting file #{inspect(filename)}:")
-        {:ko, :gitlab_error, error}
+    with {:ok, %Tesla.Env{body: body}} <-
+           build_client(host, token)
+           |> Tesla.get("/api/v4/projects/#{project_id}/repository/files/#{encoded_path}",
+             query: [ref: branch]
+           )
+           |> ApiResponse.expect([200], "getting file #{inspect(filename)}") do
+      body["content"]
+      |> String.replace("\n", "")
+      |> Base.decode64()
     end
   end
 
