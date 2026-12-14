@@ -87,8 +87,9 @@ defmodule LastCrusader.Micropub do
          fileroot <-
            Hugo.reverse_url_root(original_page, Application.get_env(:last_crusader, :me)),
          {:ok, _page_exists} <- backend().get_file(fileroot <> "/index.md") do
+      # the random part keeps concurrent comments on the same page in separate files
       comment_filename =
-        fileroot <> "/comments/" <> Integer.to_string(DateTime.to_unix(now, :second)) <> ".yml"
+        "#{fileroot}/comments/#{DateTime.to_unix(now, :second)}-#{random_suffix()}.yml"
 
       comment_filecontent =
         EEx.eval_string(comment_yml_template,
@@ -110,6 +111,8 @@ defmodule LastCrusader.Micropub do
       {submission, comment_filecontent}
     end
   end
+
+  defp random_suffix, do: :crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower)
 
   @max_author_length_in_title 80
 
