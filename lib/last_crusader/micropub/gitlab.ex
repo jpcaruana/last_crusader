@@ -77,15 +77,30 @@ defmodule LastCrusader.Micropub.GitLab do
     client = build_client(host, token)
     comment_branch = Backend.review_branch(filename)
 
-    with {:ok, _} <- create_branch(client, project_id, comment_branch, branch),
-         {:ok, _} <-
-           commit_file_on_branch(client, project_id, filename, filecontent, comment_branch),
-         {:ok, _} <- create_merge_request(client, project_id, comment_branch, branch) do
-      {:ok, :pr_created}
-    else
+    result =
+      with {:ok, _} <- create_branch(client, project_id, comment_branch, branch) do
+        submit_on_branch(client, project_id, filename, filecontent, comment_branch, branch)
+      end
+
+    case result do
+      {:ok, :pr_created} ->
+        {:ok, :pr_created}
+
       error ->
         Logger.error("GitLab: Error while creating MR for #{inspect(filename)}:")
         {:ko, :gitlab_error, error}
+    end
+  end
+
+  defp submit_on_branch(client, project_id, filename, filecontent, comment_branch, base_branch) do
+    with {:ok, _} <-
+           commit_file_on_branch(client, project_id, filename, filecontent, comment_branch),
+         {:ok, _} <- create_merge_request(client, project_id, comment_branch, base_branch) do
+      {:ok, :pr_created}
+    else
+      error ->
+        delete_branch(client, project_id, comment_branch)
+        error
     end
   end
 
@@ -180,6 +195,22 @@ defmodule LastCrusader.Micropub.GitLab do
     end
   end
 
+  defp delete_branch(client, project_id, branch) do
+    encoded_branch = URI.encode_www_form(branch)
+
+    case Tesla.delete(
+           client,
+           "/api/v4/projects/#{project_id}/repository/branches/#{encoded_branch}"
+         ) do
+      {:ok, %Tesla.Env{status: 204}} ->
+        :ok
+
+      error ->
+        Logger.warning("GitLab: could not delete branch #{branch}: #{inspect(error)}")
+        :error
+    end
+  end
+
   defp commit_file_on_branch(client, project_id, filename, filecontent, branch) do
     body = %{
       "branch" => branch,
@@ -205,7 +236,8 @@ defmodule LastCrusader.Micropub.GitLab do
     body = %{
       "title" => "Comment submission",
       "source_branch" => head_branch,
-      "target_branch" => base_branch
+      "target_branch" => base_branch,
+      "remove_source_branch" => true
     }
 
     case Tesla.post(client, "/api/v4/projects/#{project_id}/merge_requests", body) do

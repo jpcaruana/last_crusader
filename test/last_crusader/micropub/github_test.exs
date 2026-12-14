@@ -79,11 +79,19 @@ defmodule LastCrusader.Micropub.GitHubTest do
       assert %{"head" => ^branch, "base" => "master"} = pr_body
     end
 
-    for {failing_step, skipped_steps} <- [
-          get_base_sha: [:create_branch, :commit, :open_pr],
-          create_branch: [:commit, :open_pr],
-          commit: [:open_pr],
-          open_pr: []
+    test "does not delete anything on success" do
+      mock_pr_flow()
+
+      assert {:ok, :pr_created} = new_file_via_pr()
+
+      refute_received {:step, :delete_branch}
+    end
+
+    for {failing_step, skipped_steps, branch_cleaned_up?} <- [
+          {:get_base_sha, [:create_branch, :commit, :open_pr], false},
+          {:create_branch, [:commit, :open_pr], false},
+          {:commit, [:open_pr], true},
+          {:open_pr, [], true}
         ] do
       test "fails when #{failing_step} fails" do
         mock_pr_flow(unquote(failing_step))
@@ -93,7 +101,26 @@ defmodule LastCrusader.Micropub.GitHubTest do
         for step <- unquote(skipped_steps) do
           refute_received {:step, ^step}
         end
+
+        if unquote(branch_cleaned_up?) do
+          assert_received {:request, :post, @repo_url <> "/git/refs",
+                           %{"ref" => "refs/heads/" <> branch}}
+
+          assert_received {:request, :delete, url, _}
+          assert url == @repo_url <> "/git/refs/heads/" <> branch
+        else
+          refute_received {:step, :delete_branch}
+        end
       end
+    end
+
+    test "reports the original error when the branch cleanup fails too" do
+      mock_pr_flow(:commit)
+      error_with_cleanup = new_file_via_pr()
+
+      mock_pr_flow([:commit, :delete_branch])
+
+      assert new_file_via_pr() == error_with_cleanup
     end
 
     defp new_file_via_pr do
@@ -107,16 +134,16 @@ defmodule LastCrusader.Micropub.GitHubTest do
       )
     end
 
-    defp mock_pr_flow(failing_step \\ nil) do
+    defp mock_pr_flow(failing_steps \\ []) do
       test_process = self()
 
       mock(fn env ->
         step = pr_flow_step(env)
-        body = if is_binary(env.body), do: Jason.decode!(env.body), else: env.body
+        body = if env.body in [nil, ""], do: nil, else: Jason.decode!(env.body)
         send(test_process, {:request, env.method, env.url, body})
         send(test_process, {:step, step})
 
-        if step == failing_step do
+        if step in List.wrap(failing_steps) do
           {:ok, %Tesla.Env{status: 422, body: %{"message" => "#{step} failed"}}}
         else
           {:ok, pr_flow_response(step)}
@@ -131,11 +158,16 @@ defmodule LastCrusader.Micropub.GitHubTest do
     defp pr_flow_step(%{method: :put, url: @repo_url <> "/contents/" <> _}), do: :commit
     defp pr_flow_step(%{method: :post, url: @repo_url <> "/pulls"}), do: :open_pr
 
+    defp pr_flow_step(%{method: :delete, url: @repo_url <> "/git/refs/heads/" <> _}),
+      do: :delete_branch
+
     defp pr_flow_response(:get_base_sha),
       do: %Tesla.Env{status: 200, body: %{"object" => %{"sha" => "abc123sha"}}}
 
     defp pr_flow_response(:create_branch), do: %Tesla.Env{status: 201, body: %{}}
     defp pr_flow_response(:commit), do: %Tesla.Env{status: 201, body: ok_create_body()}
+
+    defp pr_flow_response(:delete_branch), do: %Tesla.Env{status: 204, body: ""}
 
     defp pr_flow_response(:open_pr),
       do: %Tesla.Env{status: 201, body: %{"html_url" => "https://github.com/u/r/pull/1"}}

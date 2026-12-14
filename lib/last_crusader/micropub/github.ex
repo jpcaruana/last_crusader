@@ -77,16 +77,31 @@ defmodule LastCrusader.Micropub.GitHub do
     client = build_client(auth)
     comment_branch = Backend.review_branch(filename)
 
-    with {:ok, base_sha} <- get_branch_sha(client, user, repo, branch),
-         {:ok, _} <- create_branch(client, user, repo, comment_branch, base_sha),
-         {:ok, _} <-
-           commit_file_on_branch(client, user, repo, filename, filecontent, comment_branch),
-         {:ok, _} <- create_pull_request(client, user, repo, comment_branch, branch) do
-      {:ok, :pr_created}
-    else
+    result =
+      with {:ok, base_sha} <- get_branch_sha(client, user, repo, branch),
+           {:ok, _} <- create_branch(client, user, repo, comment_branch, base_sha) do
+        submit_on_branch(client, user, repo, filename, filecontent, comment_branch, branch)
+      end
+
+    case result do
+      {:ok, :pr_created} ->
+        {:ok, :pr_created}
+
       error ->
         Logger.error("Github: Error while creating PR for #{inspect(filename)}:")
         {:ko, :github_error, error}
+    end
+  end
+
+  defp submit_on_branch(client, user, repo, filename, filecontent, comment_branch, base_branch) do
+    with {:ok, _} <-
+           commit_file_on_branch(client, user, repo, filename, filecontent, comment_branch),
+         {:ok, _} <- create_pull_request(client, user, repo, comment_branch, base_branch) do
+      {:ok, :pr_created}
+    else
+      error ->
+        delete_branch(client, user, repo, comment_branch)
+        error
     end
   end
 
@@ -211,6 +226,17 @@ defmodule LastCrusader.Micropub.GitHub do
       {:ok, %Tesla.Env{status: 201}} -> {:ok, :created}
       {:ok, %Tesla.Env{status: _}} -> :error
       error -> error
+    end
+  end
+
+  defp delete_branch(client, user, repo, branch) do
+    case Tesla.delete(client, "/repos/#{user}/#{repo}/git/refs/heads/#{branch}") do
+      {:ok, %Tesla.Env{status: 204}} ->
+        :ok
+
+      error ->
+        Logger.warning("Github: could not delete branch #{branch}: #{inspect(error)}")
+        :error
     end
   end
 
