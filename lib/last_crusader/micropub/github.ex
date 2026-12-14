@@ -4,8 +4,6 @@ defmodule LastCrusader.Micropub.GitHub do
   """
   @behaviour LastCrusader.Micropub.Backend
 
-  alias LastCrusader.Micropub.Backend
-
   require Logger
 
   @impl LastCrusader.Micropub.Backend
@@ -28,20 +26,19 @@ defmodule LastCrusader.Micropub.GitHub do
 
   @impl LastCrusader.Micropub.Backend
   @doc """
-  shortcut for `new_file_via_pr/6`
+  shortcut for `new_file/6`, on the given branch
 
   Uses `Application.get_env/2` for default parameters.
   """
-  @spec new_file_via_pr(String.t(), String.t()) ::
-          {:ko, atom(), any()} | {:ok, :submitted_for_review}
-  def new_file_via_pr(filename, filecontent) do
-    new_file_via_pr(
+  @spec new_file(String.t(), String.t(), String.t()) :: {:ko, atom(), any()} | {:ok, any()}
+  def new_file(filename, filecontent, branch) do
+    new_file(
       Application.get_env(:last_crusader, :github_auth),
       Application.get_env(:last_crusader, :github_user),
       Application.get_env(:last_crusader, :github_repo),
       filename,
       filecontent,
-      Application.get_env(:last_crusader, :github_branch, "master")
+      branch
     )
   end
 
@@ -69,37 +66,109 @@ defmodule LastCrusader.Micropub.GitHub do
     end
   end
 
+  @impl LastCrusader.Micropub.Backend
   @doc """
-  Creates a commit with the filecontent to GitHub via a pull request
-  """
-  @spec new_file_via_pr(map(), String.t(), String.t(), String.t(), String.t(), String.t()) ::
-          {:ko, atom(), any()} | {:ok, :submitted_for_review}
-  def new_file_via_pr(auth, user, repo, filename, filecontent, branch \\ "master") do
-    client = build_client(auth)
-    review_branch = Backend.review_branch(filename)
+  shortcut for `create_branch/5`
 
-    with {:ok, base_sha} <- get_branch_sha(client, user, repo, branch),
-         :ok <- create_branch(client, user, repo, review_branch, base_sha),
-         :ok <- submit_on_branch(auth, user, repo, filename, filecontent, review_branch, branch) do
-      {:ok, :submitted_for_review}
+  Uses `Application.get_env/2` for default parameters.
+  """
+  @spec create_branch(String.t()) :: :ok | {:ko, atom(), any()}
+  def create_branch(branch) do
+    create_branch(
+      Application.get_env(:last_crusader, :github_auth),
+      Application.get_env(:last_crusader, :github_user),
+      Application.get_env(:last_crusader, :github_repo),
+      branch,
+      Application.get_env(:last_crusader, :github_branch, "master")
+    )
+  end
+
+  @doc """
+  Creates `branch` from the head of `base_branch`
+  """
+  @spec create_branch(map(), String.t(), String.t(), String.t(), String.t()) ::
+          :ok | {:ko, atom(), any()}
+  def create_branch(auth, user, repo, branch, base_branch) do
+    client = build_client(auth)
+
+    with {:ok, base_sha} <- get_branch_sha(client, user, repo, base_branch),
+         {:ok, %Tesla.Env{status: 201}} <-
+           Tesla.post(client, "/repos/#{user}/#{repo}/git/refs", %{
+             "ref" => "refs/heads/#{branch}",
+             "sha" => base_sha
+           }) do
+      :ok
     else
       error ->
-        Logger.error("Github: Error while creating PR for #{inspect(filename)}:")
+        Logger.error("Github: Error while creating branch #{inspect(branch)}:")
         {:ko, :github_error, error}
     end
   end
 
-  defp submit_on_branch(auth, user, repo, filename, filecontent, review_branch, base_branch) do
-    client = build_client(auth)
+  @impl LastCrusader.Micropub.Backend
+  @doc """
+  shortcut for `open_review/6`
 
-    with {:ok, :content_created} <-
-           new_file(auth, user, repo, filename, filecontent, review_branch),
-         :ok <- create_pull_request(client, user, repo, review_branch, base_branch) do
-      :ok
-    else
+  Uses `Application.get_env/2` for default parameters.
+  """
+  @spec open_review(String.t(), String.t()) :: :ok | {:ko, atom(), any()}
+  def open_review(branch, title) do
+    open_review(
+      Application.get_env(:last_crusader, :github_auth),
+      Application.get_env(:last_crusader, :github_user),
+      Application.get_env(:last_crusader, :github_repo),
+      branch,
+      Application.get_env(:last_crusader, :github_branch, "master"),
+      title
+    )
+  end
+
+  @doc """
+  Opens a pull request from `branch` to `base_branch`
+  """
+  @spec open_review(map(), String.t(), String.t(), String.t(), String.t(), String.t()) ::
+          :ok | {:ko, atom(), any()}
+  def open_review(auth, user, repo, branch, base_branch, title) do
+    body = %{"title" => title, "head" => branch, "base" => base_branch}
+
+    case Tesla.post(build_client(auth), "/repos/#{user}/#{repo}/pulls", body) do
+      {:ok, %Tesla.Env{status: 201}} ->
+        :ok
+
       error ->
-        delete_branch(client, user, repo, review_branch)
-        error
+        Logger.error("Github: Error while opening a pull request for #{inspect(branch)}:")
+        {:ko, :github_error, error}
+    end
+  end
+
+  @impl LastCrusader.Micropub.Backend
+  @doc """
+  shortcut for `delete_branch/4`
+
+  Uses `Application.get_env/2` for default parameters.
+  """
+  @spec delete_branch(String.t()) :: :ok | {:ko, atom(), any()}
+  def delete_branch(branch) do
+    delete_branch(
+      Application.get_env(:last_crusader, :github_auth),
+      Application.get_env(:last_crusader, :github_user),
+      Application.get_env(:last_crusader, :github_repo),
+      branch
+    )
+  end
+
+  @doc """
+  Deletes `branch`
+  """
+  @spec delete_branch(map(), String.t(), String.t(), String.t()) :: :ok | {:ko, atom(), any()}
+  def delete_branch(auth, user, repo, branch) do
+    case Tesla.delete(build_client(auth), "/repos/#{user}/#{repo}/git/refs/heads/#{branch}") do
+      {:ok, %Tesla.Env{status: 204}} ->
+        :ok
+
+      error ->
+        Logger.error("Github: Error while deleting branch #{inspect(branch)}:")
+        {:ko, :github_error, error}
     end
   end
 
@@ -209,45 +278,6 @@ defmodule LastCrusader.Micropub.GitHub do
   defp get_branch_sha(client, user, repo, branch) do
     case Tesla.get(client, "/repos/#{user}/#{repo}/git/refs/heads/#{branch}") do
       {:ok, %Tesla.Env{status: 200, body: body}} -> {:ok, body["object"]["sha"]}
-      {:ok, %Tesla.Env{status: _}} -> :error
-      error -> error
-    end
-  end
-
-  defp create_branch(client, user, repo, new_branch, sha) do
-    body = %{
-      "ref" => "refs/heads/#{new_branch}",
-      "sha" => sha
-    }
-
-    case Tesla.post(client, "/repos/#{user}/#{repo}/git/refs", body) do
-      {:ok, %Tesla.Env{status: 201}} -> :ok
-      {:ok, %Tesla.Env{status: _}} -> :error
-      error -> error
-    end
-  end
-
-  defp delete_branch(client, user, repo, branch) do
-    case Tesla.delete(client, "/repos/#{user}/#{repo}/git/refs/heads/#{branch}") do
-      {:ok, %Tesla.Env{status: 204}} ->
-        :ok
-
-      error ->
-        Logger.warning("Github: could not delete branch #{branch}: #{inspect(error)}")
-        :error
-    end
-  end
-
-  defp create_pull_request(client, user, repo, head_branch, base_branch) do
-    body = %{
-      "title" => "Comment submission",
-      "head" => head_branch,
-      "base" => base_branch
-    }
-
-    case Tesla.post(client, "/repos/#{user}/#{repo}/pulls", body) do
-      {:ok, %Tesla.Env{status: 201}} -> :ok
-      {:ok, %Tesla.Env{status: _}} -> :error
       error -> error
     end
   end

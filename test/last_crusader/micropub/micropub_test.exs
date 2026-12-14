@@ -45,6 +45,13 @@ defmodule LastCrusader.Micropub.MicropubTest do
       """
 
       assert {{:ok, :submitted_for_review}, expected_text} == Micropub.comment(params, now())
+
+      assert_received {:request, :post,
+                       "https://api.github.com/repos/some_uer/some_repo/git/refs",
+                       %{"ref" => "refs/heads/comment/" <> _}}
+
+      assert_received {:request, :post, "https://api.github.com/repos/some_uer/some_repo/pulls",
+                       %{"title" => "Comment submission", "head" => "comment/" <> _}}
     end
 
     test "success (link is not mandatory)" do
