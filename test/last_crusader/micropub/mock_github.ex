@@ -4,12 +4,23 @@ defmodule LastCrusader.Micropub.MockGithub do
   import Tesla.Mock
 
   def mock_ok_create_pr() do
+    mock_create_pr(
+      {:ok, %Tesla.Env{status: 201, body: %{"html_url" => "https://github.com/u/r/pull/1"}}}
+    )
+  end
+
+  def mock_create_pr_timeout(), do: mock_create_pr({:error, :timeout})
+
+  defp mock_create_pr(open_pr_result) do
     test_process = self()
 
     mock(fn env ->
       body = if is_binary(env.body), do: Jason.decode!(env.body), else: env.body
       send(test_process, {:request, env.method, env.url, body})
-      respond_to_create_pr(env)
+
+      if env.method == :post and String.ends_with?(env.url, "/pulls"),
+        do: open_pr_result,
+        else: respond_to_create_pr(env)
     end)
   end
 
@@ -22,12 +33,8 @@ defmodule LastCrusader.Micropub.MockGithub do
           {:ok, %Tesla.Env{status: 200, body: ok_get_sha_body()}}
         end
 
-      %{method: :post, url: url} ->
-        if String.ends_with?(url, "/pulls") do
-          {:ok, %Tesla.Env{status: 201, body: %{"html_url" => "https://github.com/u/r/pull/1"}}}
-        else
-          {:ok, %Tesla.Env{status: 201, body: %{}}}
-        end
+      %{method: :post} ->
+        {:ok, %Tesla.Env{status: 201, body: %{}}}
 
       %{method: :put} ->
         {:ok, %Tesla.Env{status: 201, body: ok_create_body()}}

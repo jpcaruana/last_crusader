@@ -105,6 +105,14 @@ defmodule LastCrusader.Micropub.MicropubHandler do
         conn
         |> send_resp(202, "Accepted")
 
+      {{:ko, :unreachable, reason}, _comment} ->
+        Logger.error(
+          "Comment review may or may not have been opened, check the comment branches: #{inspect(reason)}"
+        )
+
+        conn
+        |> send_resp(504, "Gateway Timeout: your comment may have been received")
+
       {:error, :bad_token} ->
         Logger.error("bad auth token")
 
