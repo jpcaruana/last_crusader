@@ -5,10 +5,19 @@ defmodule LastCrusader.Webmentions.Receiver do
   alias LastCrusader.Webmentions.ReceivedWebmention
   require Logger
 
-  @doc "Stores a pending webmention and returns {:ok, id}."
+  @doc """
+  Stores a pending webmention and returns {:ok, id}.
+
+  A webmention already received for the same source and target is reset to pending, as the spec treats it as an update.
+  """
   @spec accept(String.t(), String.t()) :: {:ok, integer()}
   def accept(source, target) do
-    record = Repo.insert!(%ReceivedWebmention{source: source, target: target})
+    record =
+      Repo.insert!(%ReceivedWebmention{source: source, target: target},
+        on_conflict: {:replace, [:status]},
+        conflict_target: [:source, :target]
+      )
+
     {:ok, record.id}
   end
 

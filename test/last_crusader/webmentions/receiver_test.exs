@@ -6,7 +6,7 @@ defmodule LastCrusader.Webmentions.ReceiverTest do
   alias LastCrusader.Repo
 
   @source "https://example.com/post"
-  @target "https://mysite.com/note/1"
+  @target "https://some.url.fr/note/1"
 
   setup do
     Repo.delete_all(ReceivedWebmention)
@@ -22,6 +22,19 @@ defmodule LastCrusader.Webmentions.ReceiverTest do
       assert record.source == @source
       assert record.target == @target
       assert record.status == "pending"
+    end
+
+    test "accepting the same source and target again resets the existing record to pending" do
+      {:ok, id} = Receiver.accept(@source, @target)
+
+      ReceivedWebmention
+      |> Repo.get!(id)
+      |> Ecto.Changeset.change(status: "valid")
+      |> Repo.update!()
+
+      assert {:ok, ^id} = Receiver.accept(@source, @target)
+      assert Repo.aggregate(ReceivedWebmention, :count) == 1
+      assert Repo.get!(ReceivedWebmention, id).status == "pending"
     end
   end
 

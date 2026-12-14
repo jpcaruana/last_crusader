@@ -5,15 +5,20 @@ defmodule LastCrusader.Webmentions.DashboardHandler do
   alias LastCrusader.Webmentions.ReceivedWebmention
   import Plug.Conn
 
-  @doc "Handles GET /webmentions: authenticates via token, renders all received webmentions as HTML."
+  @max_rows 100
+
+  @doc """
+  Handles GET /webmentions: renders the most recent received webmentions as HTML.
+
+  Protected by HTTP Basic auth: any user name, with the configured `webmention_viewer_token` as password.
+  """
   @spec show(Plug.Conn.t()) :: Plug.Conn.t()
   def show(conn) do
-    token = conn.params["token"]
     expected = Application.get_env(:last_crusader, :webmention_viewer_token)
 
-    if token != nil and Plug.Crypto.secure_compare(token, expected) do
+    if authorized?(password(conn), expected) do
       records =
-        Repo.all(from(r in ReceivedWebmention, order_by: [desc: r.inserted_at]))
+        Repo.all(from(r in ReceivedWebmention, order_by: [desc: r.inserted_at], limit: @max_rows))
 
       html = render(records)
 
@@ -21,9 +26,22 @@ defmodule LastCrusader.Webmentions.DashboardHandler do
       |> put_resp_content_type("text/html")
       |> send_resp(200, html)
     else
-      send_resp(conn, 401, "Unauthorized")
+      Plug.BasicAuth.request_basic_auth(conn, realm: "Webmentions")
     end
   end
+
+  defp password(conn) do
+    case Plug.BasicAuth.parse_basic_auth(conn) do
+      {_user, password} -> password
+      :error -> nil
+    end
+  end
+
+  defp authorized?(token, expected)
+       when is_binary(token) and is_binary(expected) and expected != "",
+       do: Plug.Crypto.secure_compare(token, expected)
+
+  defp authorized?(_token, _expected), do: false
 
   defp render(records) do
     rows =
