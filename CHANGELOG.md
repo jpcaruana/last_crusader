@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.15.x
+### 0.15.0
+2026/12/14
+- feat: submit comments as a pull/merge request instead of a direct commit (closes [#145](https://github.com/jpcaruana/last_crusader/issues/145), see [#335](https://github.com/jpcaruana/last_crusader/pull/335))
+    - review titles name the page and the author
+    - concurrent comments on the same page are stored in separate files
+    - comment files are protected against YAML injection
+    - answer 504 when the review may have been opened (unknown outcome on PR/MR creation)
+- security: upgrade or drop dependencies with known vulnerabilities
+    - bump tesla from 1.7.0 to 1.18.3 and webmentions to 3.0.2
+    - drop hackney (and ssl_verify_fun): sentry 12 now uses finch
+    - bump decimal to 3.2.1
+- removed Elixir 1.14 and OTP 24/25 compatibility
+- dependencies update:
+    - bump sentry from 11.0.4 to 12.0.2
+    - bump bandit from 1.10.3 to 1.15.0
+    - bump plug from 1.19.1 to 1.20.3
+    - bump mint from 1.7.1 to 1.11.0
+    - bump tz from 0.26.6 to 0.28.4
+    - bump jason from 1.4.4 to 1.4.5
+    - bump credo from 1.7.17 to 1.7.19
+    - bump ex_doc from 0.40.1 to 0.40.5
+    - bump doctor from 0.22.0 to 0.23.0
+    - bump ex_check from 0.16.0 to 0.17.1
+    - bump git_hooks from 0.8.1 to 0.9.0
+
 ## 0.14.x
 ### 0.14.1
 2026/03/19
