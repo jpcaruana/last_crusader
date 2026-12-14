@@ -115,17 +115,20 @@ defmodule LastCrusader.Micropub do
   defp random_suffix, do: :crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower)
 
   @max_author_length_in_title 80
+  @max_title_length 255
 
   # PR/MR titles are single-line and capped at 255 characters by GitHub and GitLab
   defp comment_review_title(author, page) do
-    one_line_author = String.replace(author, ~r/\s+/, " ")
+    "Comment by #{shorten(author, @max_author_length_in_title)} on #{page}"
+    |> shorten(@max_title_length)
+  end
 
-    shortened_author =
-      if String.length(one_line_author) > @max_author_length_in_title,
-        do: String.slice(one_line_author, 0, @max_author_length_in_title - 1) <> "…",
-        else: one_line_author
+  defp shorten(text, max_length) do
+    one_line_text = String.replace(text, ~r/\s+/, " ")
 
-    "Comment by #{shortened_author} on #{page}"
+    if String.length(one_line_text) > max_length,
+      do: String.slice(one_line_text, 0, max_length - 1) <> "…",
+      else: one_line_text
   end
 
   defp all_not_nil?(l) do

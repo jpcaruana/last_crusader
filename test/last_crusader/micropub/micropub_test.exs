@@ -98,6 +98,22 @@ defmodule LastCrusader.Micropub.MicropubTest do
       assert title == "Comment by #{expected_author}… on #{page}"
     end
 
+    test "the review title stays within the API limit whatever the page" do
+      LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
+      page = "https://some.url.fr/notes/" <> String.duplicate("a", 300) <> "/"
+
+      params = %{"author" => "Author", "original_page" => page, "comment" => "Great content!"}
+
+      assert {{:ok, :submitted_for_review}, _} = Micropub.comment(params, now())
+
+      assert_received {:request, :post, "https://api.github.com/repos/some_uer/some_repo/pulls",
+                       %{"title" => title}}
+
+      assert String.length(title) == 255
+      assert String.starts_with?(title, "Comment by Author on https://some.url.fr/notes/aaa")
+      assert String.ends_with?(title, "a…")
+    end
+
     test "success (link is not mandatory)" do
       LastCrusader.Micropub.MockGithub.mock_ok_create_pr()
 
