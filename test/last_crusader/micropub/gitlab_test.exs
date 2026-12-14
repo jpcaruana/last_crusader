@@ -123,6 +123,7 @@ defmodule LastCrusader.Micropub.GitLabTest do
                        create_branch_body}
 
       assert %{"branch" => branch, "ref" => "main"} = create_branch_body
+      assert branch =~ ~r/^comment\/test-[0-9a-f]{8}$/
 
       assert_received {:request, :post, @project_url <> "/repository/files/test.txt", commit_body}
 

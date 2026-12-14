@@ -69,6 +69,7 @@ defmodule LastCrusader.Micropub.GitHubTest do
       assert_received {:request, :get, @repo_url <> "/git/refs/heads/master", _}
       assert_received {:request, :post, @repo_url <> "/git/refs", create_branch_body}
       assert %{"ref" => "refs/heads/" <> branch, "sha" => "abc123sha"} = create_branch_body
+      assert branch =~ ~r/^comment\/test-[0-9a-f]{8}$/
 
       assert_received {:request, :put, @repo_url <> "/contents/test.txt", commit_body}
       assert commit_body["branch"] == branch

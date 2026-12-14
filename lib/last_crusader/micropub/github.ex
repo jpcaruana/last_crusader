@@ -4,6 +4,8 @@ defmodule LastCrusader.Micropub.GitHub do
   """
   @behaviour LastCrusader.Micropub.Backend
 
+  alias LastCrusader.Micropub.Backend
+
   require Logger
 
   @impl LastCrusader.Micropub.Backend
@@ -73,8 +75,7 @@ defmodule LastCrusader.Micropub.GitHub do
           {:ko, atom(), any()} | {:ok, :pr_created}
   def new_file_via_pr(auth, user, repo, filename, filecontent, branch \\ "master") do
     client = build_client(auth)
-    timestamp = :os.system_time(:second)
-    comment_branch = "comment/#{timestamp}"
+    comment_branch = Backend.review_branch(filename)
 
     with {:ok, base_sha} <- get_branch_sha(client, user, repo, branch),
          {:ok, _} <- create_branch(client, user, repo, comment_branch, base_sha),
