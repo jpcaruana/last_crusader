@@ -84,6 +84,7 @@ defmodule LastCrusader.Micropub do
     """
 
     with :ok <- all_not_nil?([original_page, comment_author, comment_content]),
+         :ok <- all_strings?([original_page, comment_author, comment_content, comment_link]),
          fileroot <-
            Hugo.reverse_url_root(original_page, Application.get_env(:last_crusader, :me)),
          {:ok, _page_exists} <- backend().get_file(fileroot <> "/index.md") do
@@ -129,6 +130,12 @@ defmodule LastCrusader.Micropub do
     if String.length(one_line_text) > max_length,
       do: String.slice(one_line_text, 0, max_length - 1) <> "…",
       else: one_line_text
+  end
+
+  defp all_strings?(values) do
+    if Enum.all?(values, &(is_nil(&1) or is_binary(&1))),
+      do: :ok,
+      else: {:error, :invalid_parameter}
   end
 
   defp all_not_nil?(l) do
