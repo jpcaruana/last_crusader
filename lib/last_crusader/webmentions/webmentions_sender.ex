@@ -7,7 +7,6 @@ defmodule LastCrusader.Webmentions.Sender do
   alias LastCrusader.Micropub
   alias Webmentions
   require Logger
-  require Tesla
   alias Jason, as: Json
 
   @type url() :: String.t()
