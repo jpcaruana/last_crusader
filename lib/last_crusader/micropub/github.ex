@@ -32,7 +32,8 @@ defmodule LastCrusader.Micropub.GitHub do
 
   Uses `Application.get_env/2` for default parameters.
   """
-  @spec new_file_via_pr(String.t(), String.t()) :: {:ko, atom(), any()} | {:ok, :pr_created}
+  @spec new_file_via_pr(String.t(), String.t()) ::
+          {:ko, atom(), any()} | {:ok, :submitted_for_review}
   def new_file_via_pr(filename, filecontent) do
     new_file_via_pr(
       Application.get_env(:last_crusader, :github_auth),
@@ -72,35 +73,32 @@ defmodule LastCrusader.Micropub.GitHub do
   Creates a commit with the filecontent to GitHub via a pull request
   """
   @spec new_file_via_pr(map(), String.t(), String.t(), String.t(), String.t(), String.t()) ::
-          {:ko, atom(), any()} | {:ok, :pr_created}
+          {:ko, atom(), any()} | {:ok, :submitted_for_review}
   def new_file_via_pr(auth, user, repo, filename, filecontent, branch \\ "master") do
     client = build_client(auth)
-    comment_branch = Backend.review_branch(filename)
+    review_branch = Backend.review_branch(filename)
 
-    result =
-      with {:ok, base_sha} <- get_branch_sha(client, user, repo, branch),
-           {:ok, _} <- create_branch(client, user, repo, comment_branch, base_sha) do
-        submit_on_branch(client, user, repo, filename, filecontent, comment_branch, branch)
-      end
-
-    case result do
-      {:ok, :pr_created} ->
-        {:ok, :pr_created}
-
+    with {:ok, base_sha} <- get_branch_sha(client, user, repo, branch),
+         :ok <- create_branch(client, user, repo, review_branch, base_sha),
+         :ok <- submit_on_branch(auth, user, repo, filename, filecontent, review_branch, branch) do
+      {:ok, :submitted_for_review}
+    else
       error ->
         Logger.error("Github: Error while creating PR for #{inspect(filename)}:")
         {:ko, :github_error, error}
     end
   end
 
-  defp submit_on_branch(client, user, repo, filename, filecontent, comment_branch, base_branch) do
-    with {:ok, _} <-
-           commit_file_on_branch(client, user, repo, filename, filecontent, comment_branch),
-         {:ok, _} <- create_pull_request(client, user, repo, comment_branch, base_branch) do
-      {:ok, :pr_created}
+  defp submit_on_branch(auth, user, repo, filename, filecontent, review_branch, base_branch) do
+    client = build_client(auth)
+
+    with {:ok, :content_created} <-
+           new_file(auth, user, repo, filename, filecontent, review_branch),
+         :ok <- create_pull_request(client, user, repo, review_branch, base_branch) do
+      :ok
     else
       error ->
-        delete_branch(client, user, repo, comment_branch)
+        delete_branch(client, user, repo, review_branch)
         error
     end
   end
@@ -223,7 +221,7 @@ defmodule LastCrusader.Micropub.GitHub do
     }
 
     case Tesla.post(client, "/repos/#{user}/#{repo}/git/refs", body) do
-      {:ok, %Tesla.Env{status: 201}} -> {:ok, :created}
+      {:ok, %Tesla.Env{status: 201}} -> :ok
       {:ok, %Tesla.Env{status: _}} -> :error
       error -> error
     end
@@ -240,20 +238,6 @@ defmodule LastCrusader.Micropub.GitHub do
     end
   end
 
-  defp commit_file_on_branch(client, user, repo, filename, filecontent, branch) do
-    body = %{
-      "branch" => branch,
-      "message" => "new #{filename}\n\nposted with LastCrusader :)",
-      "content" => Base.encode64(filecontent)
-    }
-
-    case commit_new_file(client, user, repo, filename, body) do
-      {:ok, %Tesla.Env{status: status}} when status in [200, 201] -> {:ok, :committed}
-      {:ok, %Tesla.Env{status: _}} -> :error
-      error -> error
-    end
-  end
-
   defp create_pull_request(client, user, repo, head_branch, base_branch) do
     body = %{
       "title" => "Comment submission",
@@ -262,7 +246,7 @@ defmodule LastCrusader.Micropub.GitHub do
     }
 
     case Tesla.post(client, "/repos/#{user}/#{repo}/pulls", body) do
-      {:ok, %Tesla.Env{status: 201}} -> {:ok, :pr_created}
+      {:ok, %Tesla.Env{status: 201}} -> :ok
       {:ok, %Tesla.Env{status: _}} -> :error
       error -> error
     end

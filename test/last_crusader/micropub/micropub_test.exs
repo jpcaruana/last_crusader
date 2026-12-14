@@ -44,7 +44,7 @@ defmodule LastCrusader.Micropub.MicropubTest do
         This is the comment: Great content!
       """
 
-      assert {{:ok, :pr_created}, expected_text} == Micropub.comment(params, now())
+      assert {{:ok, :submitted_for_review}, expected_text} == Micropub.comment(params, now())
     end
 
     test "success (link is not mandatory)" do
@@ -63,7 +63,7 @@ defmodule LastCrusader.Micropub.MicropubTest do
         This is the comment: Great content!
       """
 
-      assert {{:ok, :pr_created}, expected_text} == Micropub.comment(params, now())
+      assert {{:ok, :submitted_for_review}, expected_text} == Micropub.comment(params, now())
     end
 
     test "original_page is mandatory" do
