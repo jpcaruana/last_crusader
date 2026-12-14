@@ -123,12 +123,13 @@ defmodule LastCrusader.Micropub do
     |> shorten(@max_title_length)
   end
 
+  # GitHub and GitLab count code points, not graphemes
   defp shorten(text, max_length) do
-    one_line_text = String.replace(text, ~r/\s+/, " ")
+    code_points = text |> String.replace(~r/\s+/, " ") |> String.codepoints()
 
-    if String.length(one_line_text) > max_length,
-      do: String.slice(one_line_text, 0, max_length - 1) <> "…",
-      else: one_line_text
+    if length(code_points) > max_length,
+      do: Enum.join(Enum.take(code_points, max_length - 1)) <> "…",
+      else: Enum.join(code_points)
   end
 
   defp all_strings?(values) do
