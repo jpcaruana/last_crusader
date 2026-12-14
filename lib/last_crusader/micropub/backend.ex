@@ -13,4 +13,22 @@ defmodule LastCrusader.Micropub.Backend do
 
   @callback get_file(filename :: String.t()) ::
               {:ok, String.t()} | {:ko, atom(), any()}
+
+  @doc """
+  Name of the branch holding a file submitted for review.
+
+  Derived from the filename so reviewers can tell what it is about, with a random
+  suffix so that concurrent submissions never collide.
+  """
+  @spec review_branch(String.t()) :: String.t()
+  def review_branch(filename) do
+    readable_part =
+      filename
+      |> Path.rootname()
+      |> String.replace(~r/[^A-Za-z0-9\/_-]/, "-")
+
+    suffix = :crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower)
+
+    "comment/#{readable_part}-#{suffix}"
+  end
 end
