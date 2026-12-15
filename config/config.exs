@@ -9,6 +9,8 @@ config :logger, :console,
 config :elixir, :time_zone_database, Tz.TimeZoneDatabase
 config :last_crusader, env: config_env()
 
+config :last_crusader, ecto_repos: [LastCrusader.Repo]
+
 config :sentry,
   environment_name: :test,
   enable_logs: true,

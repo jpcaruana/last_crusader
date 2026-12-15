@@ -8,6 +8,9 @@ defmodule LastCrusader.Application do
     # List all child processes to be supervised
     children =
       [
+        LastCrusader.Repo,
+        {Ecto.Migrator, repos: [LastCrusader.Repo]},
+        LastCrusader.Webmentions.RateLimiter,
         {
           Bandit,
           plug: LastCrusader.Router,
@@ -18,7 +21,8 @@ defmodule LastCrusader.Application do
         {
           Task.Supervisor,
           name: LastCrusader.TaskSupervisor
-        }
+        },
+        {Task, &LastCrusader.Webmentions.Receiver.verify_pending/0}
       ]
       |> append_if(
         Application.get_env(:last_crusader, :env) != :test &&

@@ -4,6 +4,8 @@ defmodule LastCrusader.Router do
   alias LastCrusader.Auth.TokenHandler, as: Token
   alias LastCrusader.Auth.MetadataHandler, as: Metadata
   alias LastCrusader.Micropub.MicropubHandler, as: Micropub
+  alias LastCrusader.Webmentions.ReceiverHandler, as: WebmentionReceiver
+  alias LastCrusader.Webmentions.DashboardHandler, as: WebmentionDashboard
   use Plug.Router
   use Plug.ErrorHandler
   require Logger
@@ -21,6 +23,7 @@ defmodule LastCrusader.Router do
 
   # see https://hexdocs.pm/plug/Plug.RewriteOn.html
   plug(Plug.RewriteOn, [:x_forwarded_host, :x_forwarded_port, :x_forwarded_proto])
+  plug(LastCrusader.Plug.RemoteIp)
 
   # Serve at "/" the static files from "priv/static" directory.
   plug(Plug.Static,
@@ -89,6 +92,12 @@ defmodule LastCrusader.Router do
 
   options "/comment" do
     Micropub.options_comment(conn)
+  end
+
+  post("/webmention", to: WebmentionReceiver)
+
+  get "/webmentions" do
+    WebmentionDashboard.show(conn)
   end
 
   get "/favicon.ico" do

@@ -36,5 +36,21 @@ config :last_crusader,
 
 config :last_crusader, :git_backend, LastCrusader.Micropub.GitHub
 
+config :last_crusader, LastCrusader.Repo,
+  database: ":memory:",
+  pool_size: 1
+
+config :last_crusader,
+  webmention_viewer_token: "test-secret-token",
+  webmention_address_policy: LastCrusader.Test.AddressPolicy,
+  webmention_rate_limit: [limit: 1_000, window_ms: 60_000],
+  webmention_fetch: [
+    # wide enough for slow CI runners; the timeout tests use sleeps well past them
+    connect_timeout: 2_000,
+    timeout: 1_500,
+    total_timeout: 1_200,
+    max_body_bytes: 2_000
+  ]
+
 config :sentry,
   environment_name: :test
