@@ -3,9 +3,10 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
   Fetches webmention sources.
 
   The host is resolved once, checked against internal addresses, and the connection goes to that
-  very address, so a DNS answer that changes in between cannot redirect it. Only ports 80 and 443
-  are allowed.
+  very address, so a DNS answer that changes in between cannot redirect it. The allowed addresses
+  and ports come from `LastCrusader.Webmentions.AddressPolicy`.
   """
+  alias LastCrusader.Webmentions.AddressPolicy
   alias LastCrusader.Webmentions.PublicAddress
 
   @type response :: %{status: pos_integer(), headers: [{String.t(), String.t()}], body: binary()}
@@ -14,8 +15,7 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
     connect_timeout: 5_000,
     timeout: 10_000,
     total_timeout: 30_000,
-    max_body_bytes: 1_000_000,
-    allowed_ports: [80, 443]
+    max_body_bytes: 1_000_000
   ]
 
   @max_redirects 3
@@ -65,7 +65,7 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
     deadline = min(deadline, now() + config[:timeout])
 
     with {:ok, scheme} <- scheme(uri),
-         :ok <- check_port(uri.port, config[:allowed_ports]),
+         :ok <- check_port(uri.port),
          {:ok, address} <- PublicAddress.resolve_public(url),
          {:ok, connect_timeout} <- remaining(deadline, config[:connect_timeout]),
          {:ok, conn} <-
@@ -98,11 +98,8 @@ defmodule LastCrusader.Webmentions.SourceFetcher do
   defp scheme(%URI{scheme: "https"}), do: {:ok, :https}
   defp scheme(_uri), do: {:error, :unsupported_scheme}
 
-  # Other ports could reach services that only trust the server itself, on its own public address.
-  defp check_port(_port, :any), do: :ok
-
-  defp check_port(port, allowed),
-    do: if(port in allowed, do: :ok, else: {:error, :forbidden_port})
+  defp check_port(port),
+    do: if(AddressPolicy.current().allowed_port?(port), do: :ok, else: {:error, :forbidden_port})
 
   defp request_target(%URI{path: path, query: query}) do
     path = if path in [nil, ""], do: "/", else: path

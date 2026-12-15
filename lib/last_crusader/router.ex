@@ -23,6 +23,7 @@ defmodule LastCrusader.Router do
 
   # see https://hexdocs.pm/plug/Plug.RewriteOn.html
   plug(Plug.RewriteOn, [:x_forwarded_host, :x_forwarded_port, :x_forwarded_proto])
+  plug(LastCrusader.Plug.RemoteIp)
 
   # Serve at "/" the static files from "priv/static" directory.
   plug(Plug.Static,
@@ -93,9 +94,7 @@ defmodule LastCrusader.Router do
     Micropub.options_comment(conn)
   end
 
-  post "/webmention" do
-    WebmentionReceiver.receive_webmention(conn)
-  end
+  post("/webmention", to: WebmentionReceiver)
 
   get "/webmentions" do
     WebmentionDashboard.show(conn)

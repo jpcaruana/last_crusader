@@ -60,7 +60,8 @@ server {
 
 The app only reads `X-Forwarded-For` on requests coming from a trusted proxy: by default
 nginx on the same machine (`127.0.0.1` or `::1`). For any other peer it uses the connection's
-address, so a client reaching the app's port directly cannot choose its IP. If nginx runs on
+address, so a client reaching the app's port directly cannot choose its IP. The resulting client
+address is the one the whole app sees (`conn.remote_ip`), in Sentry reports as well. If nginx runs on
 another machine, list its address:
 
 ```elixir

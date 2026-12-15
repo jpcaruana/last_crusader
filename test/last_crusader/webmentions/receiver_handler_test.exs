@@ -55,24 +55,10 @@ defmodule LastCrusader.Webmentions.ReceiverHandlerTest do
       assert conn.status == 400
     end
 
-    for source <- [
-          "http://localhost/post",
-          "http://127.0.0.1/post",
-          "http://10.0.0.1/post",
-          "http://172.16.0.1/post",
-          "http://192.168.1.1/post",
-          "http://169.254.169.254/latest/meta-data/",
-          "http://0.0.0.0/post",
-          "http://[::1]/post",
-          "http://[fd00::1]/post",
-          "http://[fe80::1]/post",
-          "http://[::ffff:127.0.0.1]/post"
-        ] do
-      test "internal source #{source} returns 400" do
-        conn = post_webmention("source=#{unquote(source)}&target=https://some.url.fr/note/1")
+    test "an internal source is accepted, and left for verification to refuse" do
+      conn = post_webmention("source=http://10.0.0.1/post&target=https://some.url.fr/note/1")
 
-        assert conn.status == 400
-      end
+      assert conn.status == 202
     end
 
     test "a target host differing from the site's only by case returns 202" do

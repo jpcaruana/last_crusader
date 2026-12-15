@@ -67,7 +67,7 @@ defmodule LastCrusader.Webmentions.DashboardHandlerTest do
           %{
             source: "https://example.com/post/#{n}",
             target: "https://some.url.fr/note/1",
-            status: "valid",
+            status: :valid,
             inserted_at: NaiveDateTime.add(start, n)
           }
         end
@@ -84,7 +84,7 @@ defmodule LastCrusader.Webmentions.DashboardHandlerTest do
       Repo.insert!(%ReceivedWebmention{
         source: "https://example.com/post",
         target: "https://mysite.com/note/1",
-        status: "valid"
+        status: :valid
       })
 
       conn = get_dashboard(valid_token())

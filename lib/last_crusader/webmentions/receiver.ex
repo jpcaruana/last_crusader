@@ -16,7 +16,7 @@ defmodule LastCrusader.Webmentions.Receiver do
   def accept(source, target) do
     record =
       Repo.insert!(%ReceivedWebmention{source: source, target: target},
-        on_conflict: [set: [status: "pending"], inc: [attempt: 1]],
+        on_conflict: [set: [status: :pending], inc: [attempt: 1]],
         conflict_target: [:source, :target],
         returning: true
       )
@@ -31,7 +31,7 @@ defmodule LastCrusader.Webmentions.Receiver do
   """
   @spec verify(ReceivedWebmention.t()) :: :ok
   def verify(%ReceivedWebmention{id: id, attempt: attempt, source: source, target: target}) do
-    status = if safely_links_to?(source, target), do: "valid", else: "invalid"
+    status = if safely_links_to?(source, target), do: :valid, else: :invalid
 
     from(r in ReceivedWebmention, where: r.id == ^id and r.attempt == ^attempt)
     |> Repo.update_all(set: [status: status])
@@ -47,7 +47,7 @@ defmodule LastCrusader.Webmentions.Receiver do
   """
   @spec verify_pending() :: :ok
   def verify_pending do
-    pending = Repo.all(from(r in ReceivedWebmention, where: r.status == "pending"))
+    pending = Repo.all(from(r in ReceivedWebmention, where: r.status == :pending))
 
     LastCrusader.TaskSupervisor
     |> Task.Supervisor.async_stream_nolink(pending, &verify/1,
@@ -70,21 +70,32 @@ defmodule LastCrusader.Webmentions.Receiver do
     with {:ok, body, final_url} <- SourceFetcher.fetch_following(source),
          {:ok, document} <- Floki.parse_document(body) do
       normalized_target = normalize(target)
+      base_url = base_url(document, final_url)
 
       document
       |> Floki.find("a[href], link[href]")
       |> Floki.attribute("href")
-      |> Enum.any?(&(absolute_link(&1, final_url) == normalized_target))
+      |> Enum.any?(&(absolute_link(&1, base_url) == normalized_target))
     else
       _ -> false
     end
   end
 
-  # Links are compared without fragment and with a lowercase host, after resolving relative ones
-  # against the URL the page was actually served from.
-  defp absolute_link(href, page_url) do
+  # Relative links resolve against the page's <base href>, itself relative to the URL the page was
+  # actually served from.
+  defp base_url(document, page_url) do
+    with [href | _] <- document |> Floki.find("base[href]") |> Floki.attribute("href"),
+         {:ok, base} <- URI.new(href) do
+      page_url |> URI.merge(base) |> to_string()
+    else
+      _ -> page_url
+    end
+  end
+
+  # Links are compared without fragment and with a lowercase host.
+  defp absolute_link(href, base_url) do
     case URI.new(href) do
-      {:ok, link} -> page_url |> URI.merge(link) |> to_string() |> normalize()
+      {:ok, link} -> base_url |> URI.merge(link) |> to_string() |> normalize()
       {:error, _} -> nil
     end
   end

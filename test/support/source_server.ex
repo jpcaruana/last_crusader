@@ -33,6 +33,9 @@ defmodule LastCrusader.Test.SourceServer do
   defp respond(conn, "/uppercase-host"),
     do: send_resp(conn, 200, ~s(<a href="https://SOME.URL.fr/note/1">link</a>))
 
+  defp respond(conn, "/with-base"),
+    do: send_resp(conn, 200, ~s(<base href="https://some.url.fr/note/"><a href="1">link</a>))
+
   defp respond(conn, "/moved-to-sub"), do: redirect(conn, 301, "/sub/relative")
   defp respond(conn, "/sub/relative"), do: send_resp(conn, 200, ~s(<a href="note/1">link</a>))
 

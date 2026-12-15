@@ -1,6 +1,7 @@
 defmodule LastCrusader.Webmentions.PublicAddress do
   @moduledoc false
   import Bitwise
+  alias LastCrusader.Webmentions.AddressPolicy
 
   @internal_ipv4 [
     {{0, 0, 0, 0}, 8},
@@ -45,50 +46,31 @@ defmodule LastCrusader.Webmentions.PublicAddress do
   # 6to4 addresses carry an IPv4 address in bits 16 to 47.
   @six_to_four {{0x2002, 0, 0, 0, 0, 0, 0, 0}, 16}
 
-  @doc "False when the URL's host is localhost or an internal IP literal. Hostnames are not resolved."
-  @spec public_url?(String.t()) :: boolean()
-  def public_url?(url) do
-    host = host(url)
-
-    cond do
-      localhost?(host) -> false
-      ip = parse_ip(host) -> public_ip?(ip)
-      true -> true
-    end
-  end
-
   @doc """
   Resolves the host of a URL to the address to connect to, refusing localhost and internal addresses.
 
-  Every address the host resolves to must be public, or listed in the `:extra_allowed_ips` of the
-  `:webmention_fetch` config. Connect to the returned address, not to the host name: resolving it
-  again could give another answer (DNS rebinding).
+  Resolution and the allowed addresses come from `LastCrusader.Webmentions.AddressPolicy`: every
+  address the host resolves to must be allowed. Connect to the returned address, not to the host
+  name: resolving it again could give another answer (DNS rebinding).
   """
   @spec resolve_public(String.t()) :: {:ok, :inet.ip_address()} | {:error, :forbidden_address}
   def resolve_public(url) do
     host = host(url)
+    policy = AddressPolicy.current()
 
     addresses =
       cond do
         ip = parse_ip(host) -> [ip]
         localhost?(host) -> []
-        true -> resolver().resolve(host)
+        true -> policy.resolve(host)
       end
 
-    if addresses != [] and Enum.all?(addresses, &allowed_ip?/1),
+    if addresses != [] and Enum.all?(addresses, &policy.allowed_ip?/1),
       do: {:ok, hd(addresses)},
       else: {:error, :forbidden_address}
   end
 
   defp localhost?(host), do: host == "localhost" or String.ends_with?(host, ".localhost")
-
-  defp allowed_ip?(ip) do
-    config = Application.get_env(:last_crusader, :webmention_fetch, [])
-    public_ip?(ip) or ip in Keyword.get(config, :extra_allowed_ips, [])
-  end
-
-  defp resolver,
-    do: Application.get_env(:last_crusader, :host_resolver, LastCrusader.Webmentions.DnsResolver)
 
   @doc "False when the IP address is loopback, private, link-local, reserved or multicast."
   @spec public_ip?(:inet.ip_address()) :: boolean()

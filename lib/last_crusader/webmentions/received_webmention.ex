@@ -6,7 +6,7 @@ defmodule LastCrusader.Webmentions.ReceivedWebmention do
           id: integer() | nil,
           source: String.t() | nil,
           target: String.t() | nil,
-          status: String.t(),
+          status: :pending | :valid | :invalid,
           attempt: pos_integer(),
           inserted_at: NaiveDateTime.t() | nil
         }
@@ -14,7 +14,7 @@ defmodule LastCrusader.Webmentions.ReceivedWebmention do
   schema "received_webmentions" do
     field(:source, :string)
     field(:target, :string)
-    field(:status, :string, default: "pending")
+    field(:status, Ecto.Enum, values: [:pending, :valid, :invalid], default: :pending)
     field(:attempt, :integer, default: 1)
     timestamps(type: :naive_datetime, updated_at: false)
   end

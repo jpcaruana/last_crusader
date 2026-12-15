@@ -50,7 +50,7 @@ defmodule LastCrusader.Webmentions.DashboardHandler do
         <tr>
           <td>#{escape(r.source)}</td>
           <td>#{escape(r.target)}</td>
-          <td>#{escape(r.status)}</td>
+          <td>#{escape(to_string(r.status))}</td>
           <td>#{escape(to_string(r.inserted_at))}</td>
         </tr>
         """
