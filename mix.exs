@@ -64,7 +64,7 @@ defmodule LastCrusader.MixProject do
       {:remove_emoji, "~> 1.0.0"},
       {:webmentions, "~> 3.0.2"},
       # sentry
-      {:sentry, "~> 12.0"},
+      {:sentry, "~> 14.2"},
       {:finch, "~> 0.16"},
       # code coverage
       {:excoveralls, "~> 0.18.0", only: :test},
